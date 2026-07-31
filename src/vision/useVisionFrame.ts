@@ -12,6 +12,22 @@ import { CURL, FILTER, PRESENCE, STAGE } from '../config';
 const FLAP_LOG_CAP = 50;
 const MODEL_ASSET_PATH = '/models/pose_landmarker_lite.task';
 
+// getUserMedia/MediaPipe errors come back as technical exception names. A non-technical
+// tester watching the screen (not devtools) needs a plain sentence, not "NotFoundError".
+function describeError(err: Error): string {
+  const name = (err as { name?: string }).name ?? '';
+  switch (name) {
+    case 'NotAllowedError':
+      return 'NO CAMERA ACCESS — click the camera icon in the browser address bar and allow it, then reload the page.';
+    case 'NotFoundError':
+      return 'NO CAMERA FOUND — plug in a webcam and reload the page.';
+    case 'NotReadableError':
+      return 'CAMERA IS BUSY — close any other app using the camera (Zoom, another browser tab, etc.) and reload the page.';
+    default:
+      return `SOMETHING WENT WRONG — ${err.message || String(err)}. Try reloading the page.`;
+  }
+}
+
 // Fallback used whenever the real <video> element's dimensions aren't known yet (the
 // brief window before 'loadedmetadata' fires) or don't apply at all (fixture replay
 // has no real camera video). Matches a typical webcam's 16:9 landscape aspect ratio.
@@ -101,6 +117,10 @@ export interface UseVisionFrameResult {
   flapLog: FlapEvent[];
   /** Most recent dwell-click, if any, so the harness can flash the hit target. */
   lastClick: { target: string; t: number } | null;
+  /** Plain-language camera/pose-source failure, or null if nothing has gone wrong.
+   *  Previously this only went to console.error, invisible to anyone not watching
+   *  devtools — a non-technical tester just sees a button that "does nothing". */
+  error: string | null;
 }
 
 interface UseVisionFrameOptions {
@@ -179,6 +199,7 @@ export function useVisionFrame(
     rightArmState: 'not_visible',
     flapLog: [],
     lastClick: null,
+    error: null,
   });
 
   // eslint-disable-next-line react-hooks/exhaustive-deps -- only restart camera/replay
@@ -322,18 +343,22 @@ export function useVisionFrame(
         rightArmState: rightDetectorState.state,
         flapLog,
         lastClick,
+        // A frame arrived, so whatever the source's status was, it's producing data now.
+        error: null,
       });
     }
 
     function onError(err: Error) {
       // eslint-disable-next-line no-console
       console.error('[useVisionFrame] pose source error', err);
+      if (cancelled) return;
+      setResult((prev) => ({ ...prev, error: describeError(err) }));
     }
 
     async function start() {
       const video = videoRef.current;
       if (!video) {
-        console.error('[useVisionFrame] no <video> element available to attach pose source to');
+        onError(new Error('internal error: no <video> element available to attach pose source to'));
         return;
       }
 

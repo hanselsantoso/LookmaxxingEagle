@@ -22,11 +22,10 @@ function DebugHarness() {
   // Phase 1 harness has no UI toggle for light mode yet (Task 12+ concern) — fixed off.
   const lightMode = false;
 
-  const { frame, leftArmState, rightArmState, flapLog, lastClick, downloadFixture } = useVisionFrame(videoRef, {
-    replayFixture,
-    lightMode,
-    isRecording,
-  });
+  const { frame, leftArmState, rightArmState, flapLog, lastClick, error, downloadFixture } = useVisionFrame(
+    videoRef,
+    { replayFixture, lightMode, isRecording },
+  );
 
   // 'D' toggles the debug overlay (off by default per the spec); 'R' toggles fixture
   // recording; 'S' downloads whatever has been recorded so far as a timestamped
@@ -79,6 +78,60 @@ function DebugHarness() {
         }}
       >
         {isRecording ? '● REC' : '○ idle'} [R rec, S save, D overlay]
+      </div>
+
+      {/* Camera/pose-source failures used to only go to console.error, invisible to
+          anyone not watching devtools — a non-technical tester just sees a dead button
+          with no explanation. This surfaces the plain-language version on screen. */}
+      {error && (
+        <div
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            zIndex: 10002,
+            padding: '12px 16px',
+            fontFamily: 'monospace',
+            fontSize: 15,
+            fontWeight: 'bold',
+            color: '#fff',
+            backgroundColor: '#c00',
+            textAlign: 'center',
+          }}
+        >
+          {error}
+        </div>
+      )}
+
+      {/* Plain-language instructions, always visible — this app has NO mouse/keyboard
+          gameplay by design (the whole point is the camera-driven gesture cursor), so
+          without this a tester has no way to know clicking the button does nothing on
+          purpose and raising a hand is what to try instead. */}
+      <div
+        style={{
+          position: 'fixed',
+          bottom: 8,
+          left: '50%',
+          transform: 'translateX(-50%)',
+          zIndex: 10001,
+          fontFamily: 'monospace',
+          fontSize: 13,
+          color: '#0f0',
+          backgroundColor: 'rgba(0, 0, 0, 0.8)',
+          padding: '6px 12px',
+          borderRadius: 4,
+          textAlign: 'center',
+          maxWidth: '90vw',
+        }}
+      >
+        THIS BUTTON DOES NOT RESPOND TO MOUSE CLICKS — IT ONLY WORKS BY CAMERA.
+        <br />
+        RAISE ONE HAND SO THE CAMERA SEES IT. A CURSOR SHOULD APPEAR ON SCREEN.
+        <br />
+        HOLD THE CURSOR STILL OVER THE BUTTON FOR ABOUT 1 SECOND TO "CLICK" IT.
+        <br />
+        Press D for live debug numbers (angles, cursor position, camera status).
       </div>
 
       {/* The one real hit-test target for this harness's hand-cursor dwell-click test.
