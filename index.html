@@ -4,6 +4,14 @@
     <!-- figma:head-start -->
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Global Constraint 1: zero network requests at runtime. This blocks any
+         accidental cross-origin egress (e.g. the bundled MediaPipe WASM runtime's
+         internal usage-telemetry client attempting to POST to
+         odml.pa.googleapis.com) at the browser level, rather than relying on
+         trusting third-party library internals. Same-origin requests (model files,
+         wasm, fixtures under /models, /wasm, /fixtures, etc.) are unaffected by
+         'self'. -->
+    <meta http-equiv="Content-Security-Policy" content="connect-src 'self'" />
     <title><!-- figma:title --></title>
     <!-- figma:head-end -->
   </head>
