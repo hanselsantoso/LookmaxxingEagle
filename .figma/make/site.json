@@ -1,0 +1,10 @@
+{
+  "description": "Explore a visually engaging game website featuring responsive design, intuitive navigation, and interactive elements for an immersive user experience.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}

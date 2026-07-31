@@ -1,0 +1,127 @@
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=VT323&display=swap');
+@import 'tailwindcss';
+
+:root {
+  --ink: #14121c;
+  --paper: #f2ede4;
+  --panel: #241f33;
+  --panel-edge: #4a4166;
+  --accent: #3de0d5;
+  --accent-2: #f45cb4;
+  --warn: #f2b33d;
+  --danger: #e8503a;
+  --muted: #7d7391;
+
+  --font-display: "Press Start 2P", monospace;
+  --font-body: "VT323", monospace;
+}
+
+html {
+  scrollbar-width: none;
+}
+html::-webkit-scrollbar {
+  display: none;
+}
+
+body {
+  margin: 0;
+  background-color: var(--ink);
+  color: var(--paper);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: none;
+  font-smooth: never;
+  text-rendering: geometricPrecision;
+}
+
+img {
+  image-rendering: pixelated;
+}
+
+/* CRT scanline overlay */
+.scanlines {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0.28) 0px,
+    rgba(0, 0, 0, 0.28) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+}
+
+/* Pixel button — hard 3px offset shadow, no radius */
+.pixel-btn {
+  font-family: var(--font-display);
+  border-width: 2px;
+  border-style: solid;
+  border-radius: 0;
+  box-shadow: 3px 3px 0 0 var(--ink);
+  transition: transform 100ms steps(2), background-color 100ms steps(2),
+    color 100ms steps(2), box-shadow 100ms steps(2);
+  cursor: pointer;
+}
+.pixel-btn:hover,
+.pixel-btn:focus-visible {
+  transform: translate(3px, 3px);
+  box-shadow: 0 0 0 0 var(--ink);
+  outline: none;
+}
+
+.pixel-box {
+  border-radius: 0;
+  border: 2px solid var(--panel-edge);
+  box-shadow: 4px 4px 0 0 var(--ink);
+}
+
+/* Blink for the CTA line */
+@keyframes blink {
+  0%, 50% { opacity: 1; }
+  50.01%, 100% { opacity: 0; }
+}
+.blink {
+  animation: blink 900ms steps(1) infinite;
+}
+
+/* Stepped eagle bob / flap */
+@keyframes flap {
+  0% { transform: translateY(0) rotate(0deg); }
+  25% { transform: translateY(-6px) rotate(-4deg); }
+  50% { transform: translateY(0) rotate(0deg); }
+  75% { transform: translateY(4px) rotate(3deg); }
+  100% { transform: translateY(0) rotate(0deg); }
+}
+.flap {
+  animation: flap 600ms steps(4) infinite;
+}
+
+/* Eagle wing flap — two frames, hard stepped (readable in ~240ms) */
+@keyframes wing-a {
+  0%, 50% { opacity: 1; }
+  50.01%, 100% { opacity: 0; }
+}
+@keyframes wing-b {
+  0%, 50% { opacity: 0; }
+  50.01%, 100% { opacity: 1; }
+}
+.eagle-wing-up { animation: wing-a 240ms steps(1) infinite; }
+.eagle-wing-down { animation: wing-b 240ms steps(1) infinite; }
+
+/* Gesture dwell ring — fills over 1.2s in hard steps */
+@keyframes dwell {
+  0% { clip-path: inset(0 0 100% 0); }
+  100% { clip-path: inset(0 0 0 0); }
+}
+.dwell-ring {
+  animation: dwell 1200ms steps(12) infinite;
+}
+
+/* Marquee ticker */
+@keyframes marquee {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+.marquee-track {
+  display: inline-flex;
+  white-space: nowrap;
+  animation: marquee 12000ms steps(60) infinite;
+}
