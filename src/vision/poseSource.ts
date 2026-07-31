@@ -29,6 +29,10 @@ export function shouldProcessFrame(lastProcessedMs: number, nowMs: number): bool
   return nowMs - lastProcessedMs >= minIntervalMs;
 }
 
+// Documents the two-callback shape createCameraPoseSource takes as trailing
+// positional args (kept for reference; not used as a parameter type — see
+// task-7-report.md fix log for why the factory takes plain positional args
+// instead of an options object).
 export interface PoseSourceCallbacks {
   onFrame: (frame: PoseFrame) => void;
   onError: (err: Error) => void;
@@ -44,9 +48,9 @@ export interface PoseSource {
 // unit-tested here; extractPoseFrame and shouldProcessFrame above carry the coverage.
 export function createCameraPoseSource(
   modelAssetPath: string,
-  callbacks: PoseSourceCallbacks,
+  onFrame: (frame: PoseFrame) => void,
+  onError: (err: Error) => void,
 ): PoseSource {
-  const { onFrame, onError } = callbacks;
   let landmarker: PoseLandmarker | null = null;
   let lastProcessedMs = 0;
   let handle: number | null = null;
