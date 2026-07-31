@@ -1,14 +1,70 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import type { PoseFrame, VisionFrame, FlapEvent, CursorState } from './types';
+import type { PoseFrame, VisionFrame, FlapEvent, CursorState, Point } from './types';
 import { createArmState, stepArm, type ArmState } from './curlDetector';
 import { createCursorState, stepCursor } from './handCursor';
 import { createCameraPoseSource, type PoseSource } from './poseSource';
 import { parseFixtureJsonl, createReplayPoseSource } from './fixtureReplay';
 import { elbowAngleDeg, midpoint, torsoLength } from './geometry';
-import { CURL, PRESENCE, STAGE } from '../config';
+import { OneEuroFilter } from './filters';
+import { CURL, FILTER, PRESENCE, STAGE } from '../config';
 
 const FLAP_LOG_CAP = 50;
 const MODEL_ASSET_PATH = '/models/pose_landmarker_lite.task';
+
+// The 8 landmarks in a PoseFrame. Per docs/03-architecture.md's data flow
+// (pose -> One-Euro filter -> {handCursor, curlDetector}), every one of these feeds
+// either stepArm or stepCursor math, so all 8 get filtered — skipping any would leave
+// a jitter source exactly where the filter exists to remove one. visibility is left
+// unfiltered per landmark (it's a discrete confidence score, not a continuous noisy
+// signal — smoothing it doesn't mean anything).
+const LANDMARK_KEYS = [
+  'leftShoulder', 'rightShoulder',
+  'leftElbow', 'rightElbow',
+  'leftWrist', 'rightWrist',
+  'leftHip', 'rightHip',
+] as const;
+type LandmarkKey = (typeof LANDMARK_KEYS)[number];
+
+type LandmarkFilters = Record<LandmarkKey, { x: OneEuroFilter; y: OneEuroFilter }>;
+
+// One x filter + one y filter per landmark = 16 filters total, each persistent across
+// frames for the lifetime of a camera/replay session (recreating them per-frame would
+// discard the velocity history the One-Euro filter needs to smooth anything).
+function createLandmarkFilters(): LandmarkFilters {
+  const filters = {} as LandmarkFilters;
+  for (const key of LANDMARK_KEYS) {
+    filters[key] = {
+      x: new OneEuroFilter(FILTER.oneEuroMinCutoff, FILTER.oneEuroBeta, FILTER.oneEuroDCutoff),
+      y: new OneEuroFilter(FILTER.oneEuroMinCutoff, FILTER.oneEuroBeta, FILTER.oneEuroDCutoff),
+    };
+  }
+  return filters;
+}
+
+function filterPoint(filters: LandmarkFilters, key: LandmarkKey, point: Point, nowMs: number): Point {
+  return {
+    x: filters[key].x.filter(point.x, nowMs),
+    y: filters[key].y.filter(point.y, nowMs),
+    visibility: point.visibility,
+  };
+}
+
+// Runs every raw incoming PoseFrame's 8 landmarks through their persistent per-axis
+// One-Euro filters before anything downstream (torsoLen, stepArm, stepCursor, display
+// angles) sees them, matching the architecture doc's pose -> filter -> detectors flow.
+function filterPoseFrame(filters: LandmarkFilters, frame: PoseFrame): PoseFrame {
+  return {
+    t: frame.t,
+    leftShoulder: filterPoint(filters, 'leftShoulder', frame.leftShoulder, frame.t),
+    rightShoulder: filterPoint(filters, 'rightShoulder', frame.rightShoulder, frame.t),
+    leftElbow: filterPoint(filters, 'leftElbow', frame.leftElbow, frame.t),
+    rightElbow: filterPoint(filters, 'rightElbow', frame.rightElbow, frame.t),
+    leftWrist: filterPoint(filters, 'leftWrist', frame.leftWrist, frame.t),
+    rightWrist: filterPoint(filters, 'rightWrist', frame.rightWrist, frame.t),
+    leftHip: filterPoint(filters, 'leftHip', frame.leftHip, frame.t),
+    rightHip: filterPoint(filters, 'rightHip', frame.rightHip, frame.t),
+  };
+}
 
 const HIDDEN_CURSOR: CursorState = {
   visible: false,
@@ -116,8 +172,12 @@ export function useVisionFrame(
     let cursorDetectorState = createCursorState();
     let flapLog: FlapEvent[] = [];
     let lastClick: UseVisionFrameResult['lastClick'] = null;
+    const landmarkFilters = createLandmarkFilters();
 
-    function onPoseFrame(poseFrame: PoseFrame) {
+    function onPoseFrame(rawPoseFrame: PoseFrame) {
+      // pose -> One-Euro filter -> {handCursor, curlDetector}, per architecture doc.
+      const poseFrame = filterPoseFrame(landmarkFilters, rawPoseFrame);
+
       const torsoLen = torsoLength(
         midpoint(poseFrame.leftShoulder, poseFrame.rightShoulder),
         midpoint(poseFrame.leftHip, poseFrame.rightHip),
