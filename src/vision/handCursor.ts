@@ -37,8 +37,27 @@ function hiddenCursor(): CursorState {
 // viewer's right must move the on-screen cursor right, which (since the raw landmark's
 // x increases the same direction the camera sees it, i.e. mirrored relative to the
 // visitor's own perspective) requires flipping x when mapping to stage space.
-function mapToStage(wrist: Point, shoulderMid: Point, torsoLen: number): { x: number; y: number } {
-  const w = CURSOR.reachBoxWidthRatio * torsoLen;
+//
+// Aspect-ratio correction (x axis only): wrist/shoulder/hip coords are MediaPipe-
+// normalized, i.e. x = px/imageWidth and y = px/imageHeight. Because the torso is
+// near-vertical, torsoLen (Euclidean distance of two normalized points) is dominated
+// by the y term, so torsoLen ~= torsoPx/imageHeight — it is already expressed in
+// "fraction of image HEIGHT" units. reachBoxHeightRatio*torsoLen is compared against
+// wrist.y, which is also "fraction of height", so h needs no correction.
+// reachBoxWidthRatio*torsoLen carries those same "fraction of height" units, but it's
+// compared against wrist.x, which is "fraction of image WIDTH". Converting a length
+// from fraction-of-height to the equivalent fraction-of-width means multiplying by
+// (imageHeight/imageWidth), i.e. DIVIDING by aspectRatio (aspectRatio =
+// imageWidth/imageHeight). Concretely, for a 16:9 landscape camera (aspectRatio ~1.78),
+// the uncorrected w was ~1.78x too large in real pixels (more physical hand travel
+// needed to sweep the reach box), which is what made the outer edges hard to reach.
+function mapToStage(
+  wrist: Point,
+  shoulderMid: Point,
+  torsoLen: number,
+  aspectRatio: number,
+): { x: number; y: number } {
+  const w = (CURSOR.reachBoxWidthRatio * torsoLen) / aspectRatio;
   const h = CURSOR.reachBoxHeightRatio * torsoLen;
   const left = shoulderMid.x - w / 2;
   const top = shoulderMid.y - h * CURSOR.reachBoxUpBias;
@@ -96,6 +115,7 @@ export function stepCursor(
   leftWrist: Point, rightWrist: Point,
   leftHip: Point, rightHip: Point,
   nowMs: number,
+  aspectRatio: number,
   hoverTargetAt: (stageX: number, stageY: number) => string | null,
 ): { next: CursorDetectorState; cursor: CursorState; clicked: string | null } {
   const shoulderMid = midpoint(leftShoulder, rightShoulder);
@@ -141,7 +161,7 @@ export function stepCursor(
   }
 
   const wrist = hand === 'left' ? leftWrist : rightWrist;
-  const { x, y } = mapToStage(wrist, shoulderMid, torsoLen);
+  const { x, y } = mapToStage(wrist, shoulderMid, torsoLen, aspectRatio);
 
   const next: CursorDetectorState = {
     ...state,

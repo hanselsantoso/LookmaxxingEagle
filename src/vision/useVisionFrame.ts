@@ -11,6 +11,11 @@ import { CURL, FILTER, PRESENCE, STAGE } from '../config';
 const FLAP_LOG_CAP = 50;
 const MODEL_ASSET_PATH = '/models/pose_landmarker_lite.task';
 
+// Fallback used whenever the real <video> element's dimensions aren't known yet (the
+// brief window before 'loadedmetadata' fires) or don't apply at all (fixture replay
+// has no real camera video). Matches a typical webcam's 16:9 landscape aspect ratio.
+const DEFAULT_ASPECT_RATIO = 16 / 9;
+
 // The 8 landmarks in a PoseFrame. Per docs/03-architecture.md's data flow
 // (pose -> One-Euro filter -> {handCursor, curlDetector}), every one of these feeds
 // either stepArm or stepCursor math, so all 8 get filtered — skipping any would leave
@@ -207,6 +212,16 @@ export function useVisionFrame(
       );
       rightDetectorState = rightResult.next;
 
+      // Real video dimensions once metadata has loaded; falls back to a typical 16:9
+      // webcam ratio during the brief pre-metadata window and during fixture replay
+      // (the hidden <video> element has no real stream, so videoWidth/videoHeight
+      // stay 0 — see DEFAULT_ASPECT_RATIO above).
+      const video = videoRef.current;
+      const aspectRatio =
+        video && video.videoWidth > 0 && video.videoHeight > 0
+          ? video.videoWidth / video.videoHeight
+          : DEFAULT_ASPECT_RATIO;
+
       const cursorResult = stepCursor(
         cursorDetectorState,
         poseFrame.leftShoulder,
@@ -218,6 +233,7 @@ export function useVisionFrame(
         poseFrame.leftHip,
         poseFrame.rightHip,
         poseFrame.t,
+        aspectRatio,
         hoverTargetAt,
       );
       cursorDetectorState = cursorResult.next;
