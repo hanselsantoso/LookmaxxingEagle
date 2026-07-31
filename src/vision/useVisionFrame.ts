@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import type { PoseFrame, VisionFrame, FlapEvent, CursorState, Point } from './types';
 import { createArmState, stepArm, type ArmState } from './curlDetector';
 import { createCursorState, stepCursor } from './handCursor';
 import { createCameraPoseSource, type PoseSource } from './poseSource';
 import { parseFixtureJsonl, createReplayPoseSource } from './fixtureReplay';
+import { createFixtureRecorder } from './fixtureRecorder';
 import { elbowAngleDeg, midpoint, torsoLength } from './geometry';
 import { OneEuroFilter } from './filters';
 import { CURL, FILTER, PRESENCE, STAGE } from '../config';
@@ -105,6 +106,11 @@ export interface UseVisionFrameResult {
 interface UseVisionFrameOptions {
   replayFixture?: string;
   lightMode: boolean;
+  /** Task 9 fixture recorder: while true, every raw incoming PoseFrame is captured
+   *  in-memory so a human operator can later download it via the returned
+   *  `downloadFixture`. Read live via a ref so toggling it doesn't tear down the
+   *  camera/replay session (same pattern as `lightMode`). */
+  isRecording: boolean;
 }
 
 /**
@@ -147,11 +153,25 @@ function hoverTargetAt(stageX: number, stageY: number): string | null {
 export function useVisionFrame(
   videoRef: RefObject<HTMLVideoElement | null>,
   options: UseVisionFrameOptions,
-): UseVisionFrameResult {
+): UseVisionFrameResult & { downloadFixture: (filename: string) => void } {
   const lightModeRef = useRef(options.lightMode);
   useEffect(() => {
     lightModeRef.current = options.lightMode;
   }, [options.lightMode]);
+
+  const isRecordingRef = useRef(options.isRecording);
+  useEffect(() => {
+    isRecordingRef.current = options.isRecording;
+  }, [options.isRecording]);
+
+  // Holds the recorder instance created by the currently-running effect (recreated
+  // whenever the effect below restarts, same lifecycle as the landmark filters /
+  // detector states). A ref (not state) because triggering a download shouldn't cause
+  // a re-render.
+  const recorderRef = useRef<ReturnType<typeof createFixtureRecorder> | null>(null);
+  const downloadFixture = useCallback((filename: string) => {
+    recorderRef.current?.downloadAsJsonl(filename);
+  }, []);
 
   const [result, setResult] = useState<UseVisionFrameResult>({
     frame: EMPTY_VISION_FRAME,
@@ -179,7 +199,21 @@ export function useVisionFrame(
     let lastClick: UseVisionFrameResult['lastClick'] = null;
     const landmarkFilters = createLandmarkFilters();
 
+    // Task 9 fixture recorder: created once per effect run (same lifecycle as the
+    // landmark filters / detector states above), exposed to main.tsx via
+    // recorderRef/downloadFixture so a human operator can download whatever was
+    // captured during this session.
+    const recorder = createFixtureRecorder();
+    recorderRef.current = recorder;
+
     function onPoseFrame(rawPoseFrame: PoseFrame) {
+      // Record the RAW (pre-filter) frame so the fixture stays independently
+      // replayable through any future filter tuning, rather than baked with whatever
+      // filter settings happened to be live during recording.
+      if (isRecordingRef.current) {
+        recorder.record(rawPoseFrame);
+      }
+
       // pose -> One-Euro filter -> {handCursor, curlDetector}, per architecture doc.
       const poseFrame = filterPoseFrame(landmarkFilters, rawPoseFrame);
 
@@ -342,8 +376,9 @@ export function useVisionFrame(
       cancelled = true;
       source?.stop();
       stream?.getTracks().forEach((t) => t.stop());
+      recorderRef.current = null;
     };
   }, [options.replayFixture, videoRef]);
 
-  return result;
+  return { ...result, downloadFixture };
 }

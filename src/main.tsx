@@ -13,26 +13,37 @@ function DebugHarness() {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [overlayVisible, setOverlayVisible] = useState(false);
   const [flashClickAt, setFlashClickAt] = useState<number | null>(null);
+  // Task 9 fixture recorder debug controls: 'R' toggles capture on/off, 'S' downloads
+  // whatever has been captured so far as a .jsonl fixture. Off by default so idle
+  // camera time isn't captured by accident.
+  const [isRecording, setIsRecording] = useState(false);
 
   const replayFixture = new URLSearchParams(window.location.search).get('replay') ?? undefined;
   // Phase 1 harness has no UI toggle for light mode yet (Task 12+ concern) — fixed off.
   const lightMode = false;
 
-  const { frame, leftArmState, rightArmState, flapLog, lastClick } = useVisionFrame(videoRef, {
+  const { frame, leftArmState, rightArmState, flapLog, lastClick, downloadFixture } = useVisionFrame(videoRef, {
     replayFixture,
     lightMode,
+    isRecording,
   });
 
-  // 'D' toggles the debug overlay; off by default per the spec.
+  // 'D' toggles the debug overlay (off by default per the spec); 'R' toggles fixture
+  // recording; 'S' downloads whatever has been recorded so far as a timestamped
+  // .jsonl fixture, for the human validation session (Task 12).
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === 'd' || e.key === 'D') {
         setOverlayVisible((v) => !v);
+      } else if (e.key === 'r' || e.key === 'R') {
+        setIsRecording((v) => !v);
+      } else if (e.key === 's' || e.key === 'S') {
+        downloadFixture(`fixture-${Date.now()}.jsonl`);
       }
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [downloadFixture]);
 
   // Flash the test target briefly on a dwell-click so a human tester can visually
   // confirm the click actually fired, not just that dwellProgress hit 100%.
@@ -48,6 +59,27 @@ function DebugHarness() {
       {/* Hidden video element the camera stream (or replay's unused stand-in) attaches
           to. Never shown — MediaPipe reads frames directly off this element. */}
       <video ref={videoRef} autoPlay playsInline muted style={{ display: 'none' }} />
+
+      {/* Task 9 fixture recorder status, always visible (independent of 'D' overlay
+          toggle) so a human operator running the Task 12 recording session can tell
+          at a glance whether capture is on. */}
+      <div
+        style={{
+          position: 'fixed',
+          top: 8,
+          right: 8,
+          zIndex: 10001,
+          fontFamily: 'monospace',
+          fontSize: 12,
+          padding: '4px 8px',
+          borderRadius: 4,
+          color: isRecording ? '#000' : '#0f0',
+          backgroundColor: isRecording ? '#f00' : 'rgba(0, 0, 0, 0.8)',
+          border: '1px solid #0f0',
+        }}
+      >
+        {isRecording ? '● REC' : '○ idle'} [R rec, S save, D overlay]
+      </div>
 
       {/* The one real hit-test target for this harness's hand-cursor dwell-click test.
           useVisionFrame's hoverTargetAt() maps 320x180 stage coords onto the full
