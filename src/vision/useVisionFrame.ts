@@ -1,0 +1,273 @@
+import { useEffect, useRef, useState, type RefObject } from 'react';
+import type { PoseFrame, VisionFrame, FlapEvent, CursorState } from './types';
+import { createArmState, stepArm, type ArmState } from './curlDetector';
+import { createCursorState, stepCursor } from './handCursor';
+import { createCameraPoseSource, type PoseSource } from './poseSource';
+import { parseFixtureJsonl, createReplayPoseSource } from './fixtureReplay';
+import { elbowAngleDeg, midpoint, torsoLength } from './geometry';
+import { CURL, PRESENCE, STAGE } from '../config';
+
+const FLAP_LOG_CAP = 50;
+const MODEL_ASSET_PATH = '/models/pose_landmarker_lite.task';
+
+const HIDDEN_CURSOR: CursorState = {
+  visible: false,
+  x: 0,
+  y: 0,
+  hand: null,
+  dwellProgress: 0,
+  hoverTarget: null,
+};
+
+const EMPTY_VISION_FRAME: VisionFrame = {
+  flaps: [],
+  cursor: HIDDEN_CURSOR,
+  torsoLen: 0,
+  leftAngle: 180,
+  rightAngle: 180,
+  presence: 'none',
+  armsVisible: false,
+};
+
+export interface UseVisionFrameResult {
+  /** Aggregate per-frame vision output, per the Task 3 `VisionFrame` shape. */
+  frame: VisionFrame;
+  /** Task 10's Overlay needs these as separate props, not folded into VisionFrame. */
+  leftArmState: ArmState;
+  rightArmState: ArmState;
+  /** Capped (last 50) accumulated flap log across the whole debug session. */
+  flapLog: FlapEvent[];
+  /** Most recent dwell-click, if any, so the harness can flash the hit target. */
+  lastClick: { target: string; t: number } | null;
+}
+
+interface UseVisionFrameOptions {
+  replayFixture?: string;
+  lightMode: boolean;
+}
+
+/**
+ * Phase 1 debug-harness hit-testing.
+ *
+ * Production (Phase 2 CursorOverlay) will hit-test against real 320x180-stage-mapped
+ * game buttons via document.elementFromPoint + `.closest('[id^="btn-"]')`. For this
+ * harness we only need ONE working target so a human can see dwell-click behave
+ * correctly. We linearly stretch the 320x180 stage across the full viewport
+ * (window.innerWidth/innerHeight) and hit-test with document.elementFromPoint at the
+ * resulting real screen pixel, then walk up to the single `#test-target` button
+ * rendered by main.tsx. No letterboxing/aspect-ratio correction is applied here —
+ * that's real-game concern, not needed to prove the dwell-click loop works.
+ */
+function hoverTargetAt(stageX: number, stageY: number): string | null {
+  if (typeof document === 'undefined') return null;
+  const px = (stageX / STAGE.width) * window.innerWidth;
+  const py = (stageY / STAGE.height) * window.innerHeight;
+  const el = document.elementFromPoint(px, py);
+  if (!el) return null;
+  const target = el.closest('#test-target');
+  return target ? (target as HTMLElement).id : null;
+}
+
+/**
+ * Owns the impure camera/replay lifecycle (getUserMedia, MediaPipe pose source,
+ * fixture replay) and folds every incoming PoseFrame through stepArm (x2) +
+ * stepCursor into a VisionFrame, exposed as React state.
+ *
+ * Deviation from the brief's literal `useVisionFrame(options): VisionFrame`
+ * signature: this returns a small bundle (frame + arm states + flap log + last
+ * click) instead of just VisionFrame, and takes a videoRef param. Task 10's
+ * Overlay needs leftArmState/rightArmState/flapLog as separate props (they are
+ * not part of the VisionFrame type), and main.tsx needs to render the actual
+ * <video> element that feeds the camera — passing the ref in (rather than the
+ * hook creating and hiding one internally) lets main.tsx keep ownership of what's
+ * in the DOM tree, per Step 2 of the task brief. This was called out as an
+ * acceptable deviation in the dispatch.
+ */
+export function useVisionFrame(
+  videoRef: RefObject<HTMLVideoElement | null>,
+  options: UseVisionFrameOptions,
+): UseVisionFrameResult {
+  const lightModeRef = useRef(options.lightMode);
+  useEffect(() => {
+    lightModeRef.current = options.lightMode;
+  }, [options.lightMode]);
+
+  const [result, setResult] = useState<UseVisionFrameResult>({
+    frame: EMPTY_VISION_FRAME,
+    leftArmState: 'not_visible',
+    rightArmState: 'not_visible',
+    flapLog: [],
+    lastClick: null,
+  });
+
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- only restart camera/replay
+  // when the fixture path changes; lightMode is read live via lightModeRef instead so
+  // toggling it doesn't tear down and reacquire the camera.
+  useEffect(() => {
+    let cancelled = false;
+    let source: PoseSource | null = null;
+    let stream: MediaStream | null = null;
+
+    // Mutable per-frame FSM state, local to this effect run (reset on remount /
+    // fixture change, which is the correct behavior — a new source means a fresh
+    // detector session).
+    let leftDetectorState = createArmState();
+    let rightDetectorState = createArmState();
+    let cursorDetectorState = createCursorState();
+    let flapLog: FlapEvent[] = [];
+    let lastClick: UseVisionFrameResult['lastClick'] = null;
+
+    function onPoseFrame(poseFrame: PoseFrame) {
+      const torsoLen = torsoLength(
+        midpoint(poseFrame.leftShoulder, poseFrame.rightShoulder),
+        midpoint(poseFrame.leftHip, poseFrame.rightHip),
+      );
+
+      const leftResult = stepArm(
+        leftDetectorState,
+        'left',
+        poseFrame.leftShoulder,
+        poseFrame.leftElbow,
+        poseFrame.leftWrist,
+        torsoLen,
+        poseFrame.t,
+        lightModeRef.current,
+      );
+      leftDetectorState = leftResult.next;
+
+      const rightResult = stepArm(
+        rightDetectorState,
+        'right',
+        poseFrame.rightShoulder,
+        poseFrame.rightElbow,
+        poseFrame.rightWrist,
+        torsoLen,
+        poseFrame.t,
+        lightModeRef.current,
+      );
+      rightDetectorState = rightResult.next;
+
+      const cursorResult = stepCursor(
+        cursorDetectorState,
+        poseFrame.leftShoulder,
+        poseFrame.rightShoulder,
+        poseFrame.leftElbow,
+        poseFrame.rightElbow,
+        poseFrame.leftWrist,
+        poseFrame.rightWrist,
+        poseFrame.leftHip,
+        poseFrame.rightHip,
+        poseFrame.t,
+        hoverTargetAt,
+      );
+      cursorDetectorState = cursorResult.next;
+
+      const flaps: FlapEvent[] = [];
+      if (leftResult.flap) flaps.push(leftResult.flap);
+      if (rightResult.flap) flaps.push(rightResult.flap);
+      if (flaps.length > 0) {
+        flapLog = [...flapLog, ...flaps].slice(-FLAP_LOG_CAP);
+      }
+
+      if (cursorResult.clicked) {
+        lastClick = { target: cursorResult.clicked, t: poseFrame.t };
+      }
+
+      // Display-only angles: stepArm doesn't return the raw angle, so recompute it
+      // directly from geometry for the overlay.
+      const leftAngle = elbowAngleDeg(poseFrame.leftShoulder, poseFrame.leftElbow, poseFrame.leftWrist);
+      const rightAngle = elbowAngleDeg(poseFrame.rightShoulder, poseFrame.rightElbow, poseFrame.rightWrist);
+
+      // Presence: debug-only field, not safety-critical. MediaPipe normalized
+      // landmark coords are already 0..1 of frame size, and PRESENCE's ratios are
+      // torso-length-as-fraction-of-frame-height, so torsoLen (already in that 0..1
+      // space) compares directly against them with no extra scaling. See report for
+      // the "if ambiguous, use judgment" note this resolves.
+      const bodyVisible =
+        Math.min(poseFrame.leftShoulder.visibility, poseFrame.rightShoulder.visibility) >= CURL.minVisibility &&
+        Math.min(poseFrame.leftHip.visibility, poseFrame.rightHip.visibility) >= CURL.minVisibility;
+
+      let presence: VisionFrame['presence'] = 'none';
+      if (bodyVisible && torsoLen > 0) {
+        if (torsoLen < PRESENCE.torsoLenMinRatio) presence = 'too_far';
+        else if (torsoLen > PRESENCE.torsoLenMaxRatio) presence = 'too_close';
+        else presence = 'ok';
+      }
+
+      const armsVisible = leftDetectorState.state !== 'not_visible' && rightDetectorState.state !== 'not_visible';
+
+      const frame: VisionFrame = {
+        flaps,
+        cursor: cursorResult.cursor,
+        torsoLen,
+        leftAngle,
+        rightAngle,
+        presence,
+        armsVisible,
+      };
+
+      setResult({
+        frame,
+        leftArmState: leftDetectorState.state,
+        rightArmState: rightDetectorState.state,
+        flapLog,
+        lastClick,
+      });
+    }
+
+    function onError(err: Error) {
+      // eslint-disable-next-line no-console
+      console.error('[useVisionFrame] pose source error', err);
+    }
+
+    async function start() {
+      const video = videoRef.current;
+      if (!video) {
+        console.error('[useVisionFrame] no <video> element available to attach pose source to');
+        return;
+      }
+
+      if (options.replayFixture) {
+        try {
+          const res = await fetch(options.replayFixture);
+          const text = await res.text();
+          const frames = parseFixtureJsonl(text);
+          if (cancelled) return;
+          source = createReplayPoseSource(frames, onPoseFrame);
+          await source.start(video);
+        } catch (err) {
+          onError(err as Error);
+        }
+        return;
+      }
+
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        if (cancelled) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        video.srcObject = stream;
+        await video.play().catch(() => {
+          /* autoplay rejection is not fatal — requestVideoFrameCallback still fires
+             once the stream starts producing frames after a user gesture, if any is
+             required by the browser. */
+        });
+        source = createCameraPoseSource(MODEL_ASSET_PATH, onPoseFrame, onError);
+        await source.start(video);
+      } catch (err) {
+        onError(err as Error);
+      }
+    }
+
+    start();
+
+    return () => {
+      cancelled = true;
+      source?.stop();
+      stream?.getTracks().forEach((t) => t.stop());
+    };
+  }, [options.replayFixture, videoRef]);
+
+  return result;
+}
