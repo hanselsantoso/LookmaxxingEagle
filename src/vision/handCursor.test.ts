@@ -160,4 +160,39 @@ describe('handCursor', () => {
       expect(wide.cursor.y).toBeCloseTo(square.cursor.y, 5);
     });
   });
+
+  describe('per-screen dwell time (Name Entry letter grid)', () => {
+    it('defaults to CURSOR.dwellMs (1200ms) when no override is passed', () => {
+      let state = createCursorState();
+      let out = stepCursor(state, shoulders.l, shoulders.r, elbows.l, elbows.r,
+        wristLowered('l'), wristRaised('r', 30), hips.l, hips.r, 0, ASPECT, () => 'btn-start');
+      state = out.next;
+      // 1100ms: short of the default 1200ms dwell -> not yet clicked.
+      out = stepCursor(state, shoulders.l, shoulders.r, elbows.l, elbows.r,
+        wristLowered('l'), wristRaised('r', 30), hips.l, hips.r, 1100, ASPECT, () => 'btn-start');
+      expect(out.clicked).toBeNull();
+    });
+
+    it('a shorter dwellMs override (900ms, Name Entry) clicks before the standard 1200ms would', () => {
+      let state = createCursorState();
+      let out = stepCursor(state, shoulders.l, shoulders.r, elbows.l, elbows.r,
+        wristLowered('l'), wristRaised('r', 30), hips.l, hips.r, 0, ASPECT, () => 'letter-A', 900);
+      state = out.next;
+      // 950ms: past the 900ms override, still short of the standard 1200ms.
+      out = stepCursor(state, shoulders.l, shoulders.r, elbows.l, elbows.r,
+        wristLowered('l'), wristRaised('r', 30), hips.l, hips.r, 950, ASPECT, () => 'letter-A', 900);
+      expect(out.clicked).toBe('letter-A');
+    });
+
+    it('dwellProgress is computed against the override, not the default', () => {
+      let state = createCursorState();
+      let out = stepCursor(state, shoulders.l, shoulders.r, elbows.l, elbows.r,
+        wristLowered('l'), wristRaised('r', 30), hips.l, hips.r, 0, ASPECT, () => 'letter-A', 900);
+      state = out.next;
+      out = stepCursor(state, shoulders.l, shoulders.r, elbows.l, elbows.r,
+        wristLowered('l'), wristRaised('r', 30), hips.l, hips.r, 450, ASPECT, () => 'letter-A', 900);
+      // 450ms / 900ms override = 0.5, not 450/1200 = 0.375.
+      expect(out.cursor.dwellProgress).toBeCloseTo(0.5, 1);
+    });
+  });
 });

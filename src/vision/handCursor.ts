@@ -117,6 +117,12 @@ export function stepCursor(
   nowMs: number,
   aspectRatio: number,
   hoverTargetAt: (stageX: number, stageY: number) => string | null,
+  // Per-screen dwell time. Defaults to the standard CURSOR.dwellMs (1200ms) so
+  // every existing call site keeps working unchanged; Name Entry's letter grid
+  // (cells below the general 48x20 minimum target size) passes
+  // CURSOR.dwellMsLetterGrid (900ms) instead, since the smaller targets need a
+  // faster, more forgiving dwell to stay usable.
+  dwellMs: number = CURSOR.dwellMs,
 ): { next: CursorDetectorState; cursor: CursorState; clicked: string | null } {
   const shoulderMid = midpoint(leftShoulder, rightShoulder);
   const hipMid = midpoint(leftHip, rightHip);
@@ -193,8 +199,8 @@ export function stepCursor(
 
       if (state.dwell === 'filling' && withinRadius && state.fillStartMs !== null) {
         const elapsed = nowMs - state.fillStartMs;
-        dwellProgress = Math.min(1, elapsed / CURSOR.dwellMs);
-        if (elapsed >= CURSOR.dwellMs) {
+        dwellProgress = Math.min(1, elapsed / dwellMs);
+        if (elapsed >= dwellMs) {
           clicked = hoverTarget;
           next.dwell = 'cooldown';
           next.cooldownUntilMs = nowMs + CURSOR.clickCooldownMs;
