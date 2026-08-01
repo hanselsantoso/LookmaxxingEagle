@@ -1,0 +1,76 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { transition, type ScreenName, type RouterEvent } from './Router';
+import type { VisionFrame } from '../vision/types';
+import { PRESENCE } from '../config';
+
+export interface UseRouterOptions {
+  visionFrame: VisionFrame;
+  /** useVisionFrame's `error` field -- null when the camera/pose source is healthy. */
+  cameraError: string | null;
+}
+
+export interface UseRouterResult {
+  screen: ScreenName;
+  dispatch: (event: RouterEvent) => void;
+}
+
+/**
+ * Owns the screen state machine's React lifecycle: camera-error override to
+ * NoCamera (and back once it clears), and presence-loss auto-return to Attract.
+ *
+ * Deliberately a hook, not a screen-rendering component: Task 6 lands before any
+ * real screen component exists (Tasks 8-10j build those), so there is nothing yet
+ * to render here. Screen-to-component wiring (the `Record<ScreenName, ...>` lookup
+ * the plan describes) lives in main.tsx (Task 13), which assembles the full screens
+ * map once every screen is built. This hook is the piece Task 13 actually needs:
+ * the current screen name plus a dispatch function, driven by the same `transition`
+ * table already covered by Router.test.ts.
+ */
+export function useRouter({ visionFrame, cameraError }: UseRouterOptions): UseRouterResult {
+  const [screen, setScreen] = useState<ScreenName>('attract');
+
+  const dispatch = useCallback((event: RouterEvent) => {
+    setScreen((current) => transition(current, event));
+  }, []);
+
+  // Camera error/recovery overrides everything else. Edge-triggered (only dispatch
+  // on the transition into/out of an error state) so this doesn't spam CAMERA_ERROR
+  // on every frame while the camera stays broken.
+  const wasErrorRef = useRef(false);
+  useEffect(() => {
+    if (cameraError && !wasErrorRef.current) {
+      wasErrorRef.current = true;
+      dispatch({ type: 'CAMERA_ERROR' });
+    } else if (!cameraError && wasErrorRef.current) {
+      wasErrorRef.current = false;
+      dispatch({ type: 'CAMERA_RECOVERED' });
+    }
+  }, [cameraError, dispatch]);
+
+  // Presence-loss auto-return to Attract. Position Setup gets a longer grace window
+  // (presenceLostMsSetup) since a visitor is actively finding the floor mark and
+  // moving around more than on any other screen; every other screen uses the
+  // standard presenceLostMs. Uses wall-clock time (not a vision-frame timestamp --
+  // VisionFrame carries no `t` field) since this is UI-level timing in the impure
+  // application layer, not one of the pure vision modules Global Constraint 7 binds.
+  const absentSinceRef = useRef<number | null>(null);
+  useEffect(() => {
+    const present = visionFrame.presence === 'ok' || visionFrame.armsVisible;
+    if (present) {
+      absentSinceRef.current = null;
+      return;
+    }
+    const now = Date.now();
+    if (absentSinceRef.current === null) {
+      absentSinceRef.current = now;
+      return;
+    }
+    const timeoutMs = screen === 'positionSetup' ? PRESENCE.presenceLostMsSetup : PRESENCE.presenceLostMs;
+    if (now - absentSinceRef.current >= timeoutMs) {
+      dispatch({ type: 'PRESENCE_TIMEOUT' });
+      absentSinceRef.current = null;
+    }
+  }, [visionFrame.presence, visionFrame.armsVisible, screen, dispatch]);
+
+  return { screen, dispatch };
+}
