@@ -210,8 +210,12 @@ describe('KioskApp wiring (main.tsx effects, not just the pure logic they call)'
 
       // Countdown auto-advances via its own real setTimeout(800ms) x4 (4
       // entries in COPY.countdown.sequence, ~3200ms total) -- again a bare
-      // real wait, for the same reason as above.
-      await new Promise((resolve) => setTimeout(resolve, 3500));
+      // real wait, for the same reason as above. Padded to 4500ms (~40%
+      // slack over the ~3200ms floor, not the ~300ms/~9% this originally
+      // had) since a fixed sleep gives no headroom if a loaded CI runner
+      // delays a stage's render+effect cycle; the test's own it(...) timeout
+      // is 15000ms, so there's ample room to spare.
+      await new Promise((resolve) => setTimeout(resolve, 4500));
       rerender(<KioskApp />);
 
       // Now in Play HUD. useGameLoop's mount effect has called the stubbed
