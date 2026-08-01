@@ -3,6 +3,7 @@ import type { PoseFrame, VisionFrame, FlapEvent, CursorState, Point } from './ty
 import { createArmState, stepArm, type ArmState } from './curlDetector';
 import { createCursorState, stepCursor } from './handCursor';
 import { createCameraPoseSource, type PoseSource } from './poseSource';
+import { createHandLandmarkSource, type HandFrame, type HandSource } from './handLandmarkSource';
 import { parseFixtureJsonl, createReplayPoseSource } from './fixtureReplay';
 import { createFixtureRecorder } from './fixtureRecorder';
 import { elbowAngleDeg, midpoint, torsoLength } from './geometry';
@@ -11,6 +12,7 @@ import { CURL, FILTER, PRESENCE, STAGE } from '../config';
 
 const FLAP_LOG_CAP = 50;
 const MODEL_ASSET_PATH = '/models/pose_landmarker_lite.task';
+const HAND_MODEL_ASSET_PATH = '/models/hand_landmarker.task';
 
 // getUserMedia/MediaPipe errors come back as technical exception names. A non-technical
 // tester watching the screen (not devtools) needs a plain sentence, not "NotFoundError".
@@ -215,7 +217,14 @@ export function useVisionFrame(
   useEffect(() => {
     let cancelled = false;
     let source: PoseSource | null = null;
+    let handSource: HandSource | null = null;
     let stream: MediaStream | null = null;
+
+    // Latest fingertip positions, updated by the independent Hand Landmarker loop
+    // (its own ~30Hz requestVideoFrameCallback loop, separate from the pose loop
+    // below). Read live inside onPoseFrame rather than triggering its own React
+    // state update -- the pose frame callback is what drives the render cadence.
+    let latestHandFrame: HandFrame | null = null;
 
     // Mutable per-frame FSM state, local to this effect run (reset on remount /
     // fixture change, which is the correct behavior — a new source means a fresh
@@ -226,6 +235,21 @@ export function useVisionFrame(
     let flapLog: FlapEvent[] = [];
     let lastClick: UseVisionFrameResult['lastClick'] = null;
     const landmarkFilters = createLandmarkFilters();
+
+    // Fingertip tracking is noisier than the arm/torso pose landmarks (a small joint
+    // at higher relative resolution), so it gets its own persistent One-Euro filter
+    // pair, same tuning constants as everything else.
+    const fingertipFilters = {
+      left: { x: new OneEuroFilter(FILTER.oneEuroMinCutoff, FILTER.oneEuroBeta, FILTER.oneEuroDCutoff), y: new OneEuroFilter(FILTER.oneEuroMinCutoff, FILTER.oneEuroBeta, FILTER.oneEuroDCutoff) },
+      right: { x: new OneEuroFilter(FILTER.oneEuroMinCutoff, FILTER.oneEuroBeta, FILTER.oneEuroDCutoff), y: new OneEuroFilter(FILTER.oneEuroMinCutoff, FILTER.oneEuroBeta, FILTER.oneEuroDCutoff) },
+    };
+    function filterFingertip(side: 'left' | 'right', point: Point, nowMs: number): Point {
+      return {
+        x: fingertipFilters[side].x.filter(point.x, nowMs),
+        y: fingertipFilters[side].y.filter(point.y, nowMs),
+        visibility: point.visibility,
+      };
+    }
 
     // Task 9 fixture recorder: created once per effect run (same lifecycle as the
     // landmark filters / detector states above), exposed to main.tsx via
@@ -284,14 +308,29 @@ export function useVisionFrame(
           ? video.videoWidth / video.videoHeight
           : DEFAULT_ASPECT_RATIO;
 
+      // Cursor position tracks the index fingertip (pointing), not the wrist — the
+      // "raise your hand" gate (elbow vs. this point) and the reach-box mapping both
+      // reuse the same handCursor.ts logic unchanged, just fed a different point.
+      // Falls back to the pose wrist when Hand Landmarker hasn't detected that hand
+      // this frame (briefly out of frame, occluded, or fixture replay where no hand
+      // data was ever recorded) so the cursor degrades gracefully instead of vanishing.
+      const rawLeftFingertip = latestHandFrame?.left;
+      const rawRightFingertip = latestHandFrame?.right;
+      const cursorLeftPoint = rawLeftFingertip
+        ? filterFingertip('left', rawLeftFingertip, poseFrame.t)
+        : poseFrame.leftWrist;
+      const cursorRightPoint = rawRightFingertip
+        ? filterFingertip('right', rawRightFingertip, poseFrame.t)
+        : poseFrame.rightWrist;
+
       const cursorResult = stepCursor(
         cursorDetectorState,
         poseFrame.leftShoulder,
         poseFrame.rightShoulder,
         poseFrame.leftElbow,
         poseFrame.rightElbow,
-        poseFrame.leftWrist,
-        poseFrame.rightWrist,
+        cursorLeftPoint,
+        cursorRightPoint,
         poseFrame.leftHip,
         poseFrame.rightHip,
         poseFrame.t,
@@ -398,6 +437,24 @@ export function useVisionFrame(
         });
         source = createCameraPoseSource(MODEL_ASSET_PATH, onPoseFrame, onError);
         await source.start(video);
+
+        // Fingertip tracking runs as an independent detector against the same video
+        // element. Deliberately NOT wired through onError -- if this fails to start
+        // or errors mid-session, the cursor should just degrade to wrist-based
+        // (handled automatically above via the latestHandFrame fallback), not show
+        // the same "camera broken" banner pose-source failures show. Pose tracking
+        // and curl detection (the actual game input) are unaffected either way.
+        handSource = createHandLandmarkSource(
+          HAND_MODEL_ASSET_PATH,
+          (handFrame) => {
+            latestHandFrame = handFrame;
+          },
+          (err) => {
+            // eslint-disable-next-line no-console
+            console.error('[useVisionFrame] hand landmark source error (cursor falling back to wrist)', err);
+          },
+        );
+        await handSource.start(video);
       } catch (err) {
         onError(err as Error);
       }
@@ -408,6 +465,7 @@ export function useVisionFrame(
     return () => {
       cancelled = true;
       source?.stop();
+      handSource?.stop();
       stream?.getTracks().forEach((t) => t.stop());
       recorderRef.current = null;
     };

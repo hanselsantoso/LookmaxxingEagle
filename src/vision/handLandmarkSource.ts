@@ -1,0 +1,104 @@
+import { FilesetResolver, HandLandmarker } from '@mediapipe/tasks-vision';
+import type { Point } from './types';
+import { shouldProcessFrame } from './poseSource';
+import { SYSTEM } from '../config';
+
+const INDEX_FINGER_TIP = 8;
+
+export interface HandFrame {
+  t: number;
+  /** Index fingertip position, normalized 0..1 in the same video-frame space as
+   *  PoseFrame's landmarks. Null if that hand isn't currently detected. */
+  left: Point | null;
+  right: Point | null;
+}
+
+export interface HandSource {
+  start(video: HTMLVideoElement): Promise<void>;
+  stop(): void;
+}
+
+// MediaPipe's handedness label is computed as if looking at the raw camera sensor
+// image, not the mirrored/selfie view a person sees of themselves. Since Pose
+// Landmarker's own left/right landmark indices in this codebase are already treated
+// as "from the subject's own perspective" (that's the whole reason CURSOR.mirrorX
+// exists in handCursor.ts), Hand Landmarker's raw Left/Right needs the same swap to
+// line up with that convention. UNVERIFIED against a real camera — if pointing with
+// your right hand ends up controlling what looks like the left-hand slot (or the
+// cursor mirrors wrong specifically in fingertip mode), flip this constant.
+const SWAP_HANDEDNESS = true;
+
+// Real camera implementation, structured the same way as poseSource.ts's
+// createCameraPoseSource — its own independent requestVideoFrameCallback loop
+// against the same <video> element, own GPU-then-CPU fallback. Running this
+// alongside Pose Landmarker really does double per-frame inference cost, exactly
+// the tradeoff docs/02-vision-spec.md warned about when it argued against adding a
+// separate Hand Landmarker — added anyway because fingertip-precision pointing is
+// what was asked for. If frame rate suffers, that doc's warning is why.
+export function createHandLandmarkSource(
+  modelAssetPath: string,
+  onFrame: (frame: HandFrame) => void,
+  onError: (err: Error) => void,
+): HandSource {
+  let landmarker: HandLandmarker | null = null;
+  let lastProcessedMs = 0;
+  let handle: number | null = null;
+  let videoEl: HTMLVideoElement | null = null;
+
+  async function init(delegate: 'GPU' | 'CPU') {
+    const vision = await FilesetResolver.forVisionTasks('/models/wasm');
+    landmarker = await HandLandmarker.createFromOptions(vision, {
+      baseOptions: { modelAssetPath, delegate },
+      runningMode: 'VIDEO',
+      numHands: 2,
+    });
+  }
+
+  function loop(nowMs: number) {
+    if (!videoEl || !landmarker) return;
+    if (shouldProcessFrame(lastProcessedMs, nowMs)) {
+      try {
+        const result = landmarker.detectForVideo(videoEl, nowMs);
+        let left: Point | null = null;
+        let right: Point | null = null;
+
+        result.landmarks.forEach((handLandmarks, i) => {
+          const tip = handLandmarks[INDEX_FINGER_TIP];
+          if (!tip) return;
+          const category = result.handedness[i]?.[0];
+          if (!category) return;
+          const point: Point = { x: tip.x, y: tip.y, visibility: category.score };
+          const isLeft = SWAP_HANDEDNESS ? category.categoryName === 'Right' : category.categoryName === 'Left';
+          if (isLeft) left = point;
+          else right = point;
+        });
+
+        onFrame({ t: nowMs, left, right });
+        lastProcessedMs = nowMs;
+      } catch (err) {
+        onError(err as Error);
+      }
+    }
+    if (videoEl) {
+      handle = videoEl.requestVideoFrameCallback(loop);
+    }
+  }
+
+  return {
+    async start(video: HTMLVideoElement) {
+      videoEl = video;
+      try {
+        await init('GPU');
+      } catch {
+        await init('CPU');
+      }
+      handle = video.requestVideoFrameCallback(loop);
+    },
+    stop() {
+      if (videoEl && handle !== null) videoEl.cancelVideoFrameCallback(handle);
+      handle = null;
+      landmarker?.close();
+      landmarker = null;
+    },
+  };
+}
