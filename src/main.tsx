@@ -34,10 +34,13 @@ import './index.css';
 // behind 'D' — genuinely useful for a real booth's NO CAMERA troubleshooting
 // (08-booth-runbook.md), not just a Phase 1 dev convenience.
 // Exported (not just used below) so it's renderable from a test with
-// useVisionFrame mocked -- closes a re-review-confirmed gap where the actual
-// wiring effects in this component (dwell-click routing, PERSON_DETECTED,
-// Countdown's callback stability) had zero coverage beyond the pure logic they
-// call. See main.wiring.test.tsx.
+// useVisionFrame mocked -- closes a re-review-confirmed gap where the dwell-click
+// routing and PERSON_DETECTED effects had zero coverage beyond the pure logic they
+// call. See main.wiring.test.tsx. NOTE: that test does not navigate far enough to
+// reach Countdown, so onCountdownDone's stability (main.tsx's useCallback fix for
+// the original stall bug) is still only covered by Countdown.test.tsx's own
+// unstable-vs-stable comparison, not by a KioskApp-level mutation-proof test --
+// confirmed still open by round-3 re-review, deferred as a Minor coverage gap.
 export function KioskApp() {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [overlayVisible, setOverlayVisible] = useState(false);
@@ -377,4 +380,13 @@ if (rootEl) {
       <KioskApp />
     </React.StrictMode>,
   );
+}
+
+// Exporting KioskApp turns this module into a Fast Refresh boundary (it now has an
+// export, whereas before it had none) -- Vite's dev-time HMR re-evaluates the whole
+// module on every edit to get the new exports, which would re-run the createRoot()
+// call above a second time on the same #root container. Force a full reload instead
+// of a hot patch here; production builds have no HMR and are unaffected.
+if (import.meta.hot) {
+  import.meta.hot.invalidate();
 }
