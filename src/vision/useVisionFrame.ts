@@ -8,7 +8,7 @@ import { parseFixtureJsonl, createReplayPoseSource } from './fixtureReplay';
 import { createFixtureRecorder } from './fixtureRecorder';
 import { elbowAngleDeg, midpoint, torsoLength } from './geometry';
 import { OneEuroFilter } from './filters';
-import { CURL, FILTER, PRESENCE, STAGE } from '../config';
+import { CURL, FILTER, PRESENCE } from '../config';
 
 const FLAP_LOG_CAP = 50;
 const MODEL_ASSET_PATH = '/models/pose_landmarker_lite.task';
@@ -139,29 +139,28 @@ interface UseVisionFrameOptions {
    *  `downloadFixture`. Read live via a ref so toggling it doesn't tear down the
    *  camera/replay session (same pattern as `lightMode`). */
   isRecording: boolean;
+  /** Injected DOM hit-test, called with stage coordinates each frame the cursor is
+   *  visible. Defaults to a no-op (matches nothing) if omitted. Keeps this hook
+   *  decoupled from any specific screen/button implementation — see noopHoverTargetAt
+   *  above for why this can't just import the real one directly. */
+  hoverTargetAt?: (stageX: number, stageY: number) => string | null;
+  /** Per-screen dwell override threaded straight through to stepCursor (Name Entry's
+   *  letter grid needs CURSOR.dwellMsLetterGrid instead of the standard CURSOR.dwellMs
+   *  — see handCursor.ts). Read live via a ref, same pattern as lightMode/isRecording,
+   *  so switching screens doesn't tear down and reacquire the camera. */
+  dwellMs?: number;
 }
 
-/**
- * Phase 1 debug-harness hit-testing.
- *
- * Production (Phase 2 CursorOverlay) will hit-test against real 320x180-stage-mapped
- * game buttons via document.elementFromPoint + `.closest('[id^="btn-"]')`. For this
- * harness we only need ONE working target so a human can see dwell-click behave
- * correctly. We linearly stretch the 320x180 stage across the full viewport
- * (window.innerWidth/innerHeight) and hit-test with document.elementFromPoint at the
- * resulting real screen pixel, then walk up to the single `#test-target` button
- * rendered by main.tsx. No letterboxing/aspect-ratio correction is applied here —
- * that's real-game concern, not needed to prove the dwell-click loop works.
- */
-function hoverTargetAt(stageX: number, stageY: number): string | null {
-  if (typeof document === 'undefined') return null;
-  const px = (stageX / STAGE.width) * window.innerWidth;
-  const py = (stageY / STAGE.height) * window.innerHeight;
-  const el = document.elementFromPoint(px, py);
-  if (!el) return null;
-  const target = el.closest('#test-target');
-  return target ? (target as HTMLElement).id : null;
-}
+// Default hit-test: hidden cursor, matches nothing. Real hit-testing is supplied by
+// the caller via options.hoverTargetAt (see below) — this hook stays decoupled from
+// any specific DOM/button implementation, the same way stepCursor itself takes
+// hoverTargetAt as an injected callback rather than hardcoding one. Phase 1's harness
+// injected a single-#test-target stub this way; Phase 2's main.tsx injects the real
+// production hitTestId (src/app/CursorOverlay.tsx), which knows about #stage's real
+// letterboxed rect and the btn-*/letter-* id convention — concerns the vision layer
+// must never import (03-architecture.md: "the vision layer never knows what a button
+// is, it only produces CursorState/FlapEvent").
+const noopHoverTargetAt = (): string | null => null;
 
 /**
  * Owns the impure camera/replay lifecycle (getUserMedia, MediaPipe pose source,
@@ -191,6 +190,16 @@ export function useVisionFrame(
   useEffect(() => {
     isRecordingRef.current = options.isRecording;
   }, [options.isRecording]);
+
+  const hoverTargetAtRef = useRef(options.hoverTargetAt ?? noopHoverTargetAt);
+  useEffect(() => {
+    hoverTargetAtRef.current = options.hoverTargetAt ?? noopHoverTargetAt;
+  }, [options.hoverTargetAt]);
+
+  const dwellMsRef = useRef(options.dwellMs);
+  useEffect(() => {
+    dwellMsRef.current = options.dwellMs;
+  }, [options.dwellMs]);
 
   // Holds the recorder instance created by the currently-running effect (recreated
   // whenever the effect below restarts, same lifecycle as the landmark filters /
@@ -335,7 +344,8 @@ export function useVisionFrame(
         poseFrame.rightHip,
         poseFrame.t,
         aspectRatio,
-        hoverTargetAt,
+        hoverTargetAtRef.current,
+        dwellMsRef.current,
       );
       cursorDetectorState = cursorResult.next;
 
