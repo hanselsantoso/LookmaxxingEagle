@@ -71,17 +71,34 @@ describe('useGameLoop', () => {
 
   it('a real FlapEvent from the vision frame is consumed as a flap on the next tick', () => {
     const onGameOver = vi.fn();
-    const { rerender, getByTestId } = render(<Harness active={true} frame={baseFrame()} onGameOver={onGameOver} />);
+    // Same "capture the hook's return value via a ref-holding harness" trick
+    // as the "reset re-arms" test below -- needed here so the assertion can
+    // inspect stateRef.current.bird.vy directly instead of only the rounded
+    // HUD distance, which can't tell "flap plumbing worked" apart from
+    // "flap plumbing was deleted" (both produce collided: false either way).
+    let result: ReturnType<typeof useGameLoop>;
+    function FlapHarness({ frame }: { frame: VisionFrame }) {
+      result = useGameLoop({ active: true, frame, onGameOver });
+      return null;
+    }
+    const { rerender } = render(<FlapHarness frame={baseFrame()} />);
     // A few ticks of pure gravity first so vy is clearly positive (falling).
     for (let i = 0; i < 5; i++) flushFrame(100);
+    expect(result!.stateRef.current.bird.vy).toBeGreaterThan(0);
 
     act(() => {
-      rerender(<Harness active={true} frame={baseFrame({ flaps: [flapEvent()] })} onGameOver={onGameOver} />);
+      rerender(<FlapHarness frame={baseFrame({ flaps: [flapEvent()] })} />);
     });
     // The flap must survive to the NEXT physics tick even though the frame
     // prop can change between rAF callbacks.
     flushFrame(16);
-    rerender(<Harness active={true} frame={baseFrame()} onGameOver={onGameOver} />);
+    // Flap SNAPS vy to -PHYSICS.flapImpulse (negative = rising). This is the
+    // assertion that actually fails if the flapPendingRef intake effect in
+    // useGameLoop.ts were deleted -- unlike "no game over", which passes
+    // identically whether or not the flap ever reached physics.
+    expect(result!.stateRef.current.bird.vy).toBeLessThan(0); // flap consumed -> rising
+
+    rerender(<FlapHarness frame={baseFrame()} />);
     // No crash from a single flap sequence this short.
     expect(onGameOver).not.toHaveBeenCalled();
   });
