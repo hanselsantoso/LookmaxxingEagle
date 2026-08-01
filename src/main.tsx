@@ -354,8 +354,11 @@ export function KioskApp() {
 
       {/* Always mounted (owns the <video> the vision pipeline reads from) -- see
           CameraPreview's own doc comment for why this must never be conditionally
-          rendered. `visible` controls the visual, not the mount. */}
-      <CameraPreview videoRef={videoRef} landmarks={landmarks} visible={overlayVisible} />
+          rendered. Always VISIBLE too (not tied to the 'D' debug toggle) -- a
+          player needs to see their own camera feed + skeleton to understand the
+          system is tracking them; the numeric debug Overlay below stays behind
+          'D' since that's genuinely operator-only. */}
+      <CameraPreview videoRef={videoRef} landmarks={landmarks} visible={true} />
 
       <Overlay
         visionFrame={frame}
