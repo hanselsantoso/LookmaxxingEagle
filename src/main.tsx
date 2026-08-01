@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import ReactDOM from 'react-dom/client';
 import { Overlay } from './debug/Overlay';
 import { CameraPreview } from './debug/CameraPreview';
+import { CursorDot } from './debug/CursorDot';
 import { useVisionFrame } from './vision/useVisionFrame';
 import './index.css';
 
@@ -159,6 +160,10 @@ function DebugHarness() {
       >
         TEST TARGET
       </button>
+
+      {/* Always visible, unlike Overlay below — the cursor itself isn't a debug
+          concern, it's the actual UI feedback for "the camera sees your hand." */}
+      <CursorDot cursor={frame.cursor} />
 
       <Overlay
         visionFrame={frame}
