@@ -26,12 +26,20 @@ export default function PixelButton({
   className = "",
   ...props
 }: PixelButtonProps) {
-  const sizing = size === "sm" ? "text-[10px] px-3 py-2" : "text-[11px] px-5 py-3"
+  // 7px is the only legal size that fits these labels: callers set an explicit
+  // width (96/72/64px per the inventory doc), and at the old 11px "TUTORIAL"
+  // needed 92px of glyphs inside a 56px content box -- it visibly overflowed the
+  // button. guideline-01 also allows only 7/14/21px (1x/2x/3x of the bitmap
+  // grid); 10px and 11px rendered the font between pixels. Horizontal padding is
+  // dropped for the same reason -- px-5 ate 40px of a 96px button -- and the
+  // label is centred with flex instead, which also fixes the vertical overflow
+  // (py-3 + 2px borders came to 28px inside a declared 24px height).
+  const sizing = size === "sm" ? "text-[7px]" : "text-[7px]"
   return (
     <button
       id={id}
       data-hover={hovered}
-      className={`pixel-btn uppercase leading-none tracking-wider ${variants[variant]} ${sizing} ${className}`}
+      className={`pixel-btn inline-flex items-center justify-center uppercase leading-none ${variants[variant]} ${sizing} ${className}`}
       {...props}
     />
   )
