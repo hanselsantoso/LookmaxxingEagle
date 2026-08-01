@@ -1,0 +1,23 @@
+{
+  "virtualSize": [320, 180],
+  "gateWidth": 24,
+  "sprites": {
+    "goat": {
+      "frameSize": [32, 32],
+      "anchor": [16, 16],
+      "animations": {
+        "idle": { "file": "PLACEHOLDER", "frames": 2, "ms": 600, "loop": true },
+        "talk": { "file": "PLACEHOLDER", "frames": 4, "ms": 150, "loop": true },
+        "smug": { "file": "PLACEHOLDER", "frames": 2, "ms": 400, "loop": true }
+      }
+    }
+  },
+  "accessories": {},
+  "eras": [
+    { "name": "STONE AGE", "startMeters": 0 },
+    { "name": "BRONZE & GOLD", "startMeters": 120 },
+    { "name": "STEAMPUNK", "startMeters": 260 },
+    { "name": "SMART INDUSTRY", "startMeters": 420 },
+    { "name": "THE FUTURE", "startMeters": 600 }
+  ]
+}
