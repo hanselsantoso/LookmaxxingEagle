@@ -22,7 +22,7 @@ export function Countdown({ onDone }: { onDone: () => void }) {
         top: '50%',
         transform: 'translate(-50%, -50%)',
         fontFamily: 'var(--font-display)',
-        fontSize: 32,
+        fontSize: 21,
         color: 'var(--paper)',
       }}
     >

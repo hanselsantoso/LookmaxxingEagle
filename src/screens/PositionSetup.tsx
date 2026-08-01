@@ -34,7 +34,7 @@ export function PositionSetup({
     <>
       {/* Placeholder outline, final silhouette from assets.json later — Global Constraint 12 */}
       <div id="pos-silhouette" style={{ position: 'absolute', left: '50%', top: 30, transform: 'translateX(-50%)', width: 60, height: 110, border: '2px dashed var(--muted)' }} />
-      <div id="pos-status" data-state={dataState} style={{ position: 'absolute', left: '50%', top: 148, transform: 'translateX(-50%)', fontFamily: 'var(--font-display)', fontSize: 8, color: STATUS_COLOR[dataState], whiteSpace: 'nowrap' }}>
+      <div id="pos-status" data-state={dataState} style={{ position: 'absolute', left: '50%', top: 148, transform: 'translateX(-50%)', fontFamily: 'var(--font-display)', fontSize: 7, color: STATUS_COLOR[dataState], whiteSpace: 'nowrap' }}>
         {STATUS_TEXT[dataState]}
       </div>
       {dataState === 'ok' && (

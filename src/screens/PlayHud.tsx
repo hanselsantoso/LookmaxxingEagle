@@ -18,7 +18,7 @@ export function PlayHud({
         {eraName}
       </div>
       {cookModeActive && (
-        <div id="hud-cook" style={{ position: 'absolute', left: '50%', top: 4, transform: 'translateX(-50%)', fontFamily: 'var(--font-display)', fontSize: 8, color: 'var(--danger)' }}>
+        <div id="hud-cook" style={{ position: 'absolute', left: '50%', top: 4, transform: 'translateX(-50%)', fontFamily: 'var(--font-display)', fontSize: 7, color: 'var(--danger)' }}>
           {COPY.playHud.cookMode}
         </div>
       )}

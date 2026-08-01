@@ -14,7 +14,7 @@ export function NoCamera() {
         transform: 'translate(-50%, -50%)',
         textAlign: 'center',
         fontFamily: 'var(--font-display)',
-        fontSize: 12,
+        fontSize: 14,
         color: 'var(--danger)',
       }}
     >

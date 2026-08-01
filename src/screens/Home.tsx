@@ -14,7 +14,7 @@ export function Home({
 }) {
   return (
     <>
-      <div id="home-title" style={{ position: 'absolute', left: '50%', top: 24, transform: 'translateX(-50%)', fontFamily: 'var(--font-display)', fontSize: 10, color: 'var(--paper)', whiteSpace: 'nowrap' }}>
+      <div id="home-title" style={{ position: 'absolute', left: '50%', top: 24, transform: 'translateX(-50%)', fontFamily: 'var(--font-display)', fontSize: 14, color: 'var(--paper)', whiteSpace: 'nowrap' }}>
         {COPY.home.title}
       </div>
       <PixelButton id="btn-start" hovered={hoveredId === 'btn-start'} onClick={onStart}

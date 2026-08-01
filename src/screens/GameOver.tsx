@@ -14,17 +14,17 @@ export function GameOver({
 }) {
   return (
     <>
-      <div id="over-title" style={{ position: 'absolute', left: '50%', top: 16, transform: 'translateX(-50%)', fontFamily: 'var(--font-display)', fontSize: 14, color: 'var(--danger)' }}>
+      <div id="over-title" style={{ position: 'absolute', left: '50%', top: 16, transform: 'translateX(-50%)', fontFamily: 'var(--font-display)', fontSize: 21, color: 'var(--danger)' }}>
         {COPY.gameOver.title}
       </div>
-      <div id="over-distance" style={{ position: 'absolute', left: '50%', top: 50, transform: 'translateX(-50%)', fontFamily: 'var(--font-display)', fontSize: 20, color: 'var(--paper)' }}>
+      <div id="over-distance" style={{ position: 'absolute', left: '50%', top: 50, transform: 'translateX(-50%)', fontFamily: 'var(--font-display)', fontSize: 21, color: 'var(--paper)' }}>
         {distanceMeters} M
       </div>
-      <div id="over-rank" style={{ position: 'absolute', left: '50%', top: 78, transform: 'translateX(-50%)', fontFamily: 'var(--font-display)', fontSize: 9, color: 'var(--accent-2)' }}>
+      <div id="over-rank" style={{ position: 'absolute', left: '50%', top: 78, transform: 'translateX(-50%)', fontFamily: 'var(--font-display)', fontSize: 7, color: 'var(--accent-2)' }}>
         {rankTitleForMeters(distanceMeters)}
       </div>
       {/* Placeholder text panel — Phase 4 owns the Goat roast content */}
-      <div id="over-roast" style={{ position: 'absolute', left: '50%', top: 100, transform: 'translateX(-50%)', width: 160, textAlign: 'center', fontFamily: 'var(--font-body)', fontSize: 10, color: 'var(--muted)' }}>
+      <div id="over-roast" style={{ position: 'absolute', left: '50%', top: 100, transform: 'translateX(-50%)', width: 160, textAlign: 'center', fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--muted)' }}>
         &nbsp;
       </div>
       <PixelButton id="btn-retry" hovered={hoveredId === 'btn-retry'} onClick={onRetry}

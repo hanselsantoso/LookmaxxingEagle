@@ -5,10 +5,10 @@ export function ArmCheck({ reps, idleTooLong }: { reps: number; idleTooLong: boo
     <>
       {/* Placeholder box, final sprite from assets.json later — Global Constraint 12 */}
       <div id="arm-demo" style={{ position: 'absolute', left: '50%', top: 36, transform: 'translateX(-50%)', width: 64, height: 48, backgroundColor: 'var(--panel)', border: '2px solid var(--panel-edge)' }} />
-      <div id="arm-instruction" style={{ position: 'absolute', left: '50%', top: 96, transform: 'translateX(-50%)', textAlign: 'center', fontFamily: 'var(--font-display)', fontSize: 8, color: 'var(--paper)', whiteSpace: 'nowrap' }}>
+      <div id="arm-instruction" style={{ position: 'absolute', left: '50%', top: 96, transform: 'translateX(-50%)', textAlign: 'center', fontFamily: 'var(--font-display)', fontSize: 7, color: 'var(--paper)', whiteSpace: 'nowrap' }}>
         {COPY.armCheck.instruction}
         <br />
-        <span style={{ fontFamily: 'var(--font-body)', fontSize: 10, color: 'var(--muted)' }}>{COPY.armCheck.subInstruction}</span>
+        <span style={{ fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--muted)' }}>{COPY.armCheck.subInstruction}</span>
       </div>
       <div id="arm-reps" style={{ position: 'absolute', left: '50%', top: 130, transform: 'translateX(-50%)', display: 'flex', gap: 6 }}>
         {[0, 1, 2].map((i) => (

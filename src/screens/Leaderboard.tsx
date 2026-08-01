@@ -27,7 +27,7 @@ export function Leaderboard({
 }) {
   return (
     <>
-      <div id="lb-title" style={{ position: 'absolute', left: '50%', top: 8, transform: 'translateX(-50%)', fontFamily: 'var(--font-display)', fontSize: 10, color: 'var(--paper)', whiteSpace: 'nowrap' }}>
+      <div id="lb-title" style={{ position: 'absolute', left: '50%', top: 8, transform: 'translateX(-50%)', fontFamily: 'var(--font-display)', fontSize: 14, color: 'var(--paper)', whiteSpace: 'nowrap' }}>
         {COPY.leaderboard.title}
       </div>
       {highlightRow != null && (
@@ -59,7 +59,7 @@ export function Leaderboard({
                 gridTemplateColumns: '20px 1fr 60px 90px',
                 height: 12,
                 fontFamily: 'var(--font-body)',
-                fontSize: 10,
+                fontSize: 7,
                 color: 'var(--paper)',
                 alignItems: 'center',
               }}
@@ -73,7 +73,7 @@ export function Leaderboard({
         })}
       </div>
       {yourRank !== null && (
-        <div id="lb-your-rank" style={{ position: 'absolute', left: '50%', bottom: 28, transform: 'translateX(-50%)', fontFamily: 'var(--font-body)', fontSize: 10, color: 'var(--accent)' }}>
+        <div id="lb-your-rank" style={{ position: 'absolute', left: '50%', bottom: 28, transform: 'translateX(-50%)', fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--accent)' }}>
           {COPY.leaderboard.yourRankPrefix}{yourRank}
         </div>
       )}

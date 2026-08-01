@@ -21,7 +21,7 @@ export function NameEntry({
 
   return (
     <>
-      <div style={{ position: 'absolute', left: '50%', top: 6, transform: 'translateX(-50%)', fontFamily: 'var(--font-display)', fontSize: 9, color: 'var(--paper)', whiteSpace: 'nowrap' }}>
+      <div style={{ position: 'absolute', left: '50%', top: 6, transform: 'translateX(-50%)', fontFamily: 'var(--font-display)', fontSize: 7, color: 'var(--paper)', whiteSpace: 'nowrap' }}>
         {COPY.nameEntry.title}
       </div>
 
@@ -35,7 +35,7 @@ export function NameEntry({
               width: 20, height: 24,
               border: '2px solid var(--panel-edge)',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
-              fontFamily: 'var(--font-display)', fontSize: 12, color: 'var(--paper)',
+              fontFamily: 'var(--font-display)', fontSize: 14, color: 'var(--paper)',
             }}
           >
             {name[i] ?? ''}
@@ -68,7 +68,7 @@ export function NameEntry({
               disabled={complete}
               style={{
                 width: 26, height: 20,
-                fontFamily: 'var(--font-display)', fontSize: 8,
+                fontFamily: 'var(--font-display)', fontSize: 14,
                 border: '2px solid var(--panel-edge)',
                 backgroundColor: isHovered ? 'var(--accent)' : 'var(--panel)',
                 color: isHovered ? 'var(--ink)' : 'var(--paper)',
