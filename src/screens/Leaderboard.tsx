@@ -11,6 +11,7 @@ export function Leaderboard({
   hoveredId,
   entries,
   yourRank,
+  highlightRow,
   onHome,
 }: {
   hoveredId: string | null;
@@ -18,6 +19,10 @@ export function Leaderboard({
    *  data/leaderboard.ts. */
   entries: LeaderboardEntry[];
   yourRank: number | null;
+  /** Row index (0-9) of a newly-added entry to blink-highlight, or null/undefined
+   *  when there's nothing to highlight (always the case until Phase 4 has real
+   *  entries). id present per guideline-04-inventory.md even though unused today. */
+  highlightRow?: number | null;
   onHome: () => void;
 }) {
   return (
@@ -25,6 +30,23 @@ export function Leaderboard({
       <div id="lb-title" style={{ position: 'absolute', left: '50%', top: 8, transform: 'translateX(-50%)', fontFamily: 'var(--font-display)', fontSize: 10, color: 'var(--paper)', whiteSpace: 'nowrap' }}>
         {COPY.leaderboard.title}
       </div>
+      {highlightRow != null && (
+        <div
+          id="lb-highlight"
+          className="blink"
+          style={{
+            position: 'absolute',
+            left: '50%',
+            top: 28 + highlightRow * 12,
+            transform: 'translateX(-50%)',
+            width: 280,
+            height: 12,
+            backgroundColor: 'var(--accent)',
+            opacity: 0.25,
+            pointerEvents: 'none',
+          }}
+        />
+      )}
       <div style={{ position: 'absolute', left: '50%', top: 28, transform: 'translateX(-50%)', width: 280 }}>
         {Array.from({ length: 10 }).map((_, i) => {
           const entry = entries[i];

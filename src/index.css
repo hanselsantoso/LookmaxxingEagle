@@ -1,3 +1,9 @@
+/* @import must be the first thing in the file per the CSS spec -- an @import
+   after any style rule is invalid and gets ignored. This worked before because
+   Vite's Tailwind plugin inlines the import at build time regardless, but it's
+   fragile against any other build tool respecting the spec strictly. */
+@import 'tailwindcss';
+
 @font-face {
   font-family: "Press Start 2P";
   src: url("/fonts/press-start-2p.woff2") format("woff2");
@@ -12,7 +18,6 @@
   font-style: normal;
   font-display: swap;
 }
-@import 'tailwindcss';
 
 :root {
   --ink: #14121c;

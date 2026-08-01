@@ -53,6 +53,16 @@ export function useRouter({ visionFrame, cameraError }: UseRouterOptions): UseRo
   // standard presenceLostMs. Uses wall-clock time (not a vision-frame timestamp --
   // VisionFrame carries no `t` field) since this is UI-level timing in the impure
   // application layer, not one of the pure vision modules Global Constraint 7 binds.
+  //
+  // BUG FIXED (final review, Phase 2): this effect only re-runs when its dependency
+  // values CHANGE. presence/armsVisible flip once on the transition into "absent"
+  // and then stay constant the whole time a visitor is gone -- so with no timer
+  // inside the effect, the elapsed-time check above only ever ran once, immediately
+  // returned early (absentSinceRef was still null), and never ran again. The
+  // auto-return silently never fired on a steady absence, only by accident if
+  // presence happened to flicker between two "not present" classifications. Fixed
+  // with a real setInterval that keeps ticking on its own regardless of whether
+  // this effect re-runs, checking elapsed time each tick.
   const absentSinceRef = useRef<number | null>(null);
   useEffect(() => {
     const present = visionFrame.presence === 'ok' || visionFrame.armsVisible;
@@ -60,16 +70,17 @@ export function useRouter({ visionFrame, cameraError }: UseRouterOptions): UseRo
       absentSinceRef.current = null;
       return;
     }
-    const now = Date.now();
     if (absentSinceRef.current === null) {
-      absentSinceRef.current = now;
-      return;
+      absentSinceRef.current = Date.now();
     }
     const timeoutMs = screen === 'positionSetup' ? PRESENCE.presenceLostMsSetup : PRESENCE.presenceLostMs;
-    if (now - absentSinceRef.current >= timeoutMs) {
-      dispatch({ type: 'PRESENCE_TIMEOUT' });
-      absentSinceRef.current = null;
-    }
+    const id = setInterval(() => {
+      if (absentSinceRef.current !== null && Date.now() - absentSinceRef.current >= timeoutMs) {
+        dispatch({ type: 'PRESENCE_TIMEOUT' });
+        absentSinceRef.current = null;
+      }
+    }, 250);
+    return () => clearInterval(id);
   }, [visionFrame.presence, visionFrame.armsVisible, screen, dispatch]);
 
   return { screen, dispatch };

@@ -96,6 +96,11 @@ export function CameraPreview({
         left: visible ? 8 : -9999,
         bottom: 8,
         zIndex: 10001,
+        // Sits above #stage's bottom-left corner (where several screens put
+        // btn-back) at 240x180 -- without this, document.elementFromPoint would
+        // return this box instead of the real button underneath whenever debug
+        // mode is on, silently killing hit-testing in that whole region.
+        pointerEvents: 'none',
         width: WIDTH,
         height: HEIGHT,
         border: '2px solid #0f0',

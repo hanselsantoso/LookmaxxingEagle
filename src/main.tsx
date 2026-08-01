@@ -6,7 +6,7 @@ import { CursorOverlay, hitTestId } from './app/CursorOverlay';
 import { useVisionFrame } from './vision/useVisionFrame';
 import { Overlay } from './debug/Overlay';
 import { CameraPreview } from './debug/CameraPreview';
-import { CURSOR, PRESENCE } from './config';
+import { CURSOR, PRESENCE, SYSTEM } from './config';
 
 import { Attract } from './screens/Attract';
 import { Home } from './screens/Home';
@@ -48,7 +48,7 @@ function KioskApp() {
 
   const [dwellMs, setDwellMs] = useState<number | undefined>(undefined);
 
-  const { frame, leftArmState, rightArmState, flapLog, error, landmarks } = useVisionFrame(videoRef, {
+  const { frame, leftArmState, rightArmState, flapLog, lastClick, error, landmarks } = useVisionFrame(videoRef, {
     replayFixture,
     lightMode,
     isRecording: false,
@@ -82,6 +82,14 @@ function KioskApp() {
   useEffect(() => {
     setDwellMs(screen === 'nameEntry' ? CURSOR.dwellMsLetterGrid : undefined);
   }, [screen]);
+
+  // Attract -> Home once a person is actually detected. Without this the app never
+  // leaves Attract regardless of anything else working (final review finding #2).
+  useEffect(() => {
+    if (screen === 'attract' && frame.presence === 'ok') {
+      dispatch({ type: 'PERSON_DETECTED' });
+    }
+  }, [screen, frame.presence, dispatch]);
 
   // Arm Check: count valid curls landing while this screen is active, advance once
   // PRESENCE.armCheckRepsRequired (3) are reached.
@@ -135,6 +143,19 @@ function KioskApp() {
     return () => clearInterval(id);
   }, [screen, positionState, dispatch]);
 
+  // GameOver: automatic top-10 check after the score has been on screen for
+  // SYSTEM.scoreScreenMs, unless the visitor already pressed Retry/Home (either
+  // moves off 'gameOver', which tears this effect down via its cleanup). Real
+  // leaderboard placement is Phase 4; the threshold here only needs to be
+  // reachable both ways so Phase 2's screen-reachability done-criterion holds.
+  useEffect(() => {
+    if (screen !== 'gameOver') return;
+    const timer = setTimeout(() => {
+      dispatch({ type: sessionDistance >= 200 ? 'MADE_TOP_10' : 'DID_NOT_MAKE_TOP_10' });
+    }, SYSTEM.scoreScreenMs);
+    return () => clearTimeout(timer);
+  }, [screen, sessionDistance, dispatch]);
+
   // Operator keys (08-booth-runbook.md). 'R'/'S' fixture-recording from Phase 1 are
   // retired -- that tooling's job is done. 'D' keeps its meaning (debug toggle).
   useEffect(() => {
@@ -174,46 +195,115 @@ function KioskApp() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [dispatch]);
 
+  // ---- Gesture dwell-click routing (final review finding #1) ----
+  //
+  // useVisionFrame's `lastClick` ({ target, t }) is the ONLY signal a dwell-click
+  // actually fired -- it comes from handCursor.ts's stepCursor, driven by the real
+  // camera/replay + hitTestId chain. Screens' PixelButton onClick props exist for
+  // semantic clarity and mouse-driven dev convenience (a real onClick still fires
+  // fine from a mouse), but native onClick NEVER fires from the gesture cursor --
+  // there is no synthetic DOM event, dwell-click is pure application state. Without
+  // this effect, nothing in the app ever routes a real dwell-click to an action.
+  const lastProcessedClickRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (!lastClick || lastClick.t === lastProcessedClickRef.current) return;
+    lastProcessedClickRef.current = lastClick.t;
+
+    const id = lastClick.target;
+    switch (screen) {
+      case 'home':
+        if (id === 'btn-start') dispatch({ type: 'START' });
+        else if (id === 'btn-tutorial') dispatch({ type: 'TUTORIAL' });
+        else if (id === 'btn-exit') dispatch({ type: 'EXIT' });
+        break;
+      case 'tutorial':
+        if (id === 'btn-back') dispatch({ type: 'BACK' });
+        break;
+      case 'positionSetup':
+        if (id === 'btn-back') dispatch({ type: 'BACK' });
+        break;
+      case 'gameOver':
+        if (id === 'btn-retry') dispatch({ type: 'RETRY' });
+        else if (id === 'btn-home') dispatch({ type: 'GO_HOME' });
+        break;
+      case 'nameEntry':
+        if (id.startsWith('letter-')) {
+          const letter = id.slice('letter-'.length);
+          if (enteredName.length < 3) setEnteredName((n) => [...n, letter]);
+        } else if (id === 'btn-del') {
+          setEnteredName((n) => n.slice(0, -1));
+        } else if (id === 'btn-ok') {
+          if (enteredName.length === 3) dispatch({ type: 'NAME_CONFIRMED' });
+        }
+        break;
+      case 'leaderboard':
+        if (id === 'btn-home') dispatch({ type: 'LEADERBOARD_DONE' });
+        break;
+      case 'exitConfirm':
+        if (id === 'btn-yes') dispatch({ type: 'CONFIRM_EXIT' });
+        else if (id === 'btn-no') dispatch({ type: 'CANCEL_EXIT' });
+        break;
+    }
+  }, [lastClick, screen, dispatch, enteredName]);
+
   const hoveredId = frame.cursor.hoverTarget;
+
+  // Stabilized dispatch-forwarding callbacks. Not just tidiness -- Countdown's
+  // internal setTimeout is keyed off its onDone prop's identity in a dependency
+  // array; KioskApp re-renders on every pose frame (~30Hz), so an inline arrow
+  // function passed as onDone gets a new identity every ~33ms and the timeout
+  // never survives long enough to fire (empirically confirmed during final
+  // review). Stabilizing with useCallback against the stable `dispatch` reference
+  // (itself useCallback'd with `[]` in Router.tsx) fixes Countdown and removes the
+  // same latent hazard from every other screen that takes a callback prop.
+  const onStart = useCallback(() => dispatch({ type: 'START' }), [dispatch]);
+  const onTutorial = useCallback(() => dispatch({ type: 'TUTORIAL' }), [dispatch]);
+  const onExit = useCallback(() => dispatch({ type: 'EXIT' }), [dispatch]);
+  const onBack = useCallback(() => dispatch({ type: 'BACK' }), [dispatch]);
+  const onCountdownDone = useCallback(() => dispatch({ type: 'COUNTDOWN_DONE' }), [dispatch]);
+  const onRetry = useCallback(() => dispatch({ type: 'RETRY' }), [dispatch]);
+  const onGoHome = useCallback(() => dispatch({ type: 'GO_HOME' }), [dispatch]);
+  const onNameConfirm = useCallback(() => dispatch({ type: 'NAME_CONFIRMED' }), [dispatch]);
+  const onLetter = useCallback((letter: string) => {
+    setEnteredName((n) => (n.length < 3 ? [...n, letter] : n));
+  }, []);
+  const onDeleteLetter = useCallback(() => setEnteredName((n) => n.slice(0, -1)), []);
+  const onLeaderboardDone = useCallback(() => dispatch({ type: 'LEADERBOARD_DONE' }), [dispatch]);
+  const onExitYes = useCallback(() => dispatch({ type: 'CONFIRM_EXIT' }), [dispatch]);
+  const onExitNo = useCallback(() => dispatch({ type: 'CANCEL_EXIT' }), [dispatch]);
+  const onDebugGameOver = useCallback(() => {
+    setSessionDistance(Math.floor(Math.random() * 400));
+    dispatch({ type: 'GAME_OVER' });
+  }, [dispatch]);
 
   function renderScreen() {
     switch (screen) {
       case 'attract':
         return <Attract bestTodayMeters={0} />;
       case 'home':
-        return (
-          <Home
-            hoveredId={hoveredId}
-            onStart={() => dispatch({ type: 'START' })}
-            onTutorial={() => dispatch({ type: 'TUTORIAL' })}
-            onExit={() => dispatch({ type: 'EXIT' })}
-          />
-        );
+        return <Home hoveredId={hoveredId} onStart={onStart} onTutorial={onTutorial} onExit={onExit} />;
       case 'tutorial':
-        return <Tutorial hoveredId={hoveredId} onBack={() => dispatch({ type: 'BACK' })} />;
+        return <Tutorial hoveredId={hoveredId} onBack={onBack} />;
       case 'positionSetup':
         return (
           <PositionSetup
             hoveredId={hoveredId}
             dataState={positionState}
             lockProgress={lockProgress}
-            onBack={() => dispatch({ type: 'BACK' })}
+            onBack={onBack}
           />
         );
       case 'armCheck':
         return <ArmCheck reps={armReps} idleTooLong={armIdleTooLong} />;
       case 'countdown':
-        return <Countdown onDone={() => dispatch({ type: 'COUNTDOWN_DONE' })} />;
+        return <Countdown onDone={onCountdownDone} />;
       case 'playHud':
         return (
           <PlayHud
             distanceMeters={sessionDistance}
             eraName="STONE AGE"
             cookModeActive={false}
-            onDebugGameOver={() => {
-              setSessionDistance(Math.floor(Math.random() * 400));
-              dispatch({ type: 'GAME_OVER' });
-            }}
+            onDebugGameOver={onDebugGameOver}
           />
         );
       case 'gameOver':
@@ -221,8 +311,8 @@ function KioskApp() {
           <GameOver
             hoveredId={hoveredId}
             distanceMeters={sessionDistance}
-            onRetry={() => dispatch({ type: 'RETRY' })}
-            onGoHome={() => dispatch({ type: 'GO_HOME' })}
+            onRetry={onRetry}
+            onGoHome={onGoHome}
           />
         );
       case 'nameEntry':
@@ -230,9 +320,9 @@ function KioskApp() {
           <NameEntry
             hoveredId={hoveredId}
             name={enteredName}
-            onLetter={(letter) => setEnteredName((n) => (n.length < 3 ? [...n, letter] : n))}
-            onDelete={() => setEnteredName((n) => n.slice(0, -1))}
-            onConfirm={() => dispatch({ type: 'NAME_CONFIRMED' })}
+            onLetter={onLetter}
+            onDelete={onDeleteLetter}
+            onConfirm={onNameConfirm}
           />
         );
       case 'leaderboard':
@@ -241,17 +331,12 @@ function KioskApp() {
             hoveredId={hoveredId}
             entries={[]}
             yourRank={null}
-            onHome={() => dispatch({ type: 'LEADERBOARD_DONE' })}
+            highlightRow={null}
+            onHome={onLeaderboardDone}
           />
         );
       case 'exitConfirm':
-        return (
-          <ExitConfirm
-            hoveredId={hoveredId}
-            onYes={() => dispatch({ type: 'CONFIRM_EXIT' })}
-            onNo={() => dispatch({ type: 'CANCEL_EXIT' })}
-          />
-        );
+        return <ExitConfirm hoveredId={hoveredId} onYes={onExitYes} onNo={onExitNo} />;
       case 'noCamera':
         return <NoCamera />;
       default:
