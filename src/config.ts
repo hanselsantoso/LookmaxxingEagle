@@ -43,6 +43,8 @@ export const PRESENCE = {
 
 export const PHYSICS = { gravity: 300, flapImpulse: 180, maxFallSpeed: 220, metersPerPixel: 1 / 8 };
 
+export const GATE = { width: 24 };
+
 export const ERAS = [
   { n: 1, name: 'STONE AGE',      startMeters: 0,   scroll: 58, gap: 82, spacing: 140 },
   { n: 2, name: 'BRONZE & GOLD',  startMeters: 120, scroll: 66, gap: 76, spacing: 132 },

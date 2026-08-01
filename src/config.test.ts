@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { CURL, CURSOR, PHYSICS, ERAS, COOK_MODE } from './config';
+import { CURL, CURSOR, PHYSICS, ERAS, COOK_MODE, GATE } from './config';
 
 describe('config', () => {
   it('equilibrium flap rate matches spec (~1.2s)', () => {
@@ -19,5 +19,8 @@ describe('config', () => {
   });
   it('cook mode min gap is below every era base gap', () => {
     expect(COOK_MODE.minGap).toBeLessThan(Math.min(...ERAS.map(e => e.gap)));
+  });
+  it('gate width matches the 24px spec from the inventory doc and assets.json', () => {
+    expect(GATE.width).toBe(24);
   });
 });
