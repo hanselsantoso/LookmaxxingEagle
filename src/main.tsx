@@ -25,6 +25,8 @@ import { Leaderboard, type LeaderboardEntry } from './screens/Leaderboard';
 import { ExitConfirm } from './screens/ExitConfirm';
 import { NoCamera } from './screens/NoCamera';
 import { GameCanvas } from './screens/GameCanvas';
+import { createRegistry, loadRegistry, type SpriteRegistry } from './game/spriteRegistry';
+import { loadAssetManifest } from './data/assets';
 import { useGameLoop } from './game/useGameLoop';
 
 import './index.css';
@@ -107,6 +109,26 @@ export function KioskApp() {
   // keydown listener per score is a hazard this codebase has already been bitten by.
   const boardRef = useRef<LeaderboardEntry[]>(board);
   boardRef.current = board;
+
+  // Sprites load once, in the background. Until they resolve -- and for as long
+  // as the artwork is still PLACEHOLDER -- this stays an empty registry and
+  // GameCanvas draws its placeholder rectangles. This setState fires once, not
+  // per frame, so the 60Hz draw loop is unaffected.
+  const [spriteRegistry, setSpriteRegistry] = useState<SpriteRegistry>(() => createRegistry());
+  useEffect(() => {
+    let cancelled = false;
+    loadAssetManifest()
+      .then((m) => loadRegistry(m))
+      .then((r) => {
+        if (!cancelled) setSpriteRegistry(r);
+      })
+      .catch(() => {
+        // Global Constraint 4: keep the placeholder registry and keep playing.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Reset per-screen session state on entry.
   useEffect(() => {
@@ -444,7 +466,9 @@ export function KioskApp() {
   return (
     <>
       <Stage>
-        {(screen === 'countdown' || screen === 'playHud') && <GameCanvas stateRef={gameStateRef} />}
+        {(screen === 'countdown' || screen === 'playHud') && (
+          <GameCanvas stateRef={gameStateRef} registry={spriteRegistry} />
+        )}
         {renderScreen()}
         <CursorOverlay cursor={frame.cursor} />
       </Stage>

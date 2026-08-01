@@ -393,6 +393,12 @@ describe('KioskApp wiring (main.tsx effects, not just the pure logic they call)'
     const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
 
     render(<KioskApp />);
+    // Mount fetches /assets.json for the sprite manifest -- a same-origin
+    // static asset, which is allowed. The rule this test guards is narrower:
+    // pressing E must not send anything anywhere. Clear the spy so only
+    // post-keypress calls count.
+    fetchSpy.mockClear();
+
     pressKey('e');
 
     expect(createUrl).toHaveBeenCalledTimes(1);
