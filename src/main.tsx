@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import ReactDOM from 'react-dom/client';
 import { Overlay } from './debug/Overlay';
+import { CameraPreview } from './debug/CameraPreview';
 import { useVisionFrame } from './vision/useVisionFrame';
 import './index.css';
 
@@ -22,10 +23,8 @@ function DebugHarness() {
   // Phase 1 harness has no UI toggle for light mode yet (Task 12+ concern) — fixed off.
   const lightMode = false;
 
-  const { frame, leftArmState, rightArmState, flapLog, lastClick, error, downloadFixture } = useVisionFrame(
-    videoRef,
-    { replayFixture, lightMode, isRecording },
-  );
+  const { frame, leftArmState, rightArmState, flapLog, lastClick, error, landmarks, downloadFixture } =
+    useVisionFrame(videoRef, { replayFixture, lightMode, isRecording });
 
   // 'D' toggles the debug overlay (off by default per the spec); 'R' toggles fixture
   // recording; 'S' downloads whatever has been recorded so far as a timestamped
@@ -55,9 +54,10 @@ function DebugHarness() {
 
   return (
     <>
-      {/* Hidden video element the camera stream (or replay's unused stand-in) attaches
-          to. Never shown — MediaPipe reads frames directly off this element. */}
-      <video ref={videoRef} autoPlay playsInline muted style={{ display: 'none' }} />
+      {/* Visible camera preview with a live skeleton overlay — the <video> element
+          MediaPipe reads frames off of lives inside here now (used to be hidden,
+          which left a tester staring at a blank page with zero feedback). */}
+      <CameraPreview videoRef={videoRef} landmarks={landmarks} />
 
       {/* Task 9 fixture recorder status, always visible (independent of 'D' overlay
           toggle) so a human operator running the Task 12 recording session can tell

@@ -121,6 +121,12 @@ export interface UseVisionFrameResult {
    *  Previously this only went to console.error, invisible to anyone not watching
    *  devtools — a non-technical tester just sees a button that "does nothing". */
   error: string | null;
+  /** The filtered per-frame landmark points (post One-Euro, same values stepArm/
+   *  stepCursor consumed), so a camera-preview UI can draw a skeleton on top of the
+   *  video feed. Null until the first pose frame arrives. Not part of VisionFrame —
+   *  raw positions are a debug/preview concern, not something detectors/game logic
+   *  need downstream. */
+  landmarks: PoseFrame | null;
 }
 
 interface UseVisionFrameOptions {
@@ -200,6 +206,7 @@ export function useVisionFrame(
     flapLog: [],
     lastClick: null,
     error: null,
+    landmarks: null,
   });
 
   // eslint-disable-next-line react-hooks/exhaustive-deps -- only restart camera/replay
@@ -345,6 +352,7 @@ export function useVisionFrame(
         lastClick,
         // A frame arrived, so whatever the source's status was, it's producing data now.
         error: null,
+        landmarks: poseFrame,
       });
     }
 
