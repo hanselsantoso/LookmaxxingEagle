@@ -139,6 +139,18 @@ export function KioskApp() {
     if (screen === 'positionSetup') setLockProgress(0);
     if (screen === 'nameEntry') setEnteredName([]);
     if (screen === 'countdown') resetGame();
+    if (screen === 'attract') {
+      // Clear the previous player's highlight. Without this, someone who
+      // dwell-clicks HOME inside lb-highlight's 3s window leaves it set, and
+      // the next player -- who arrives via DID_NOT_MAKE_TOP_10 and never sees
+      // Name Entry -- watches a stale row blink at them.
+      setHighlightRow(null);
+      // Re-read the board so a booth left running past midnight drops
+      // yesterday's scores. Loading only once at mount meant the day never
+      // rolled over, and the first score after midnight re-dated the whole of
+      // yesterday's board to today.
+      setBoard(loadBoard(window.localStorage, new Date()));
+    }
   }, [screen, resetGame]);
 
   // Name Entry's letter grid needs the shorter dwell (CURSOR.dwellMsLetterGrid);
@@ -442,13 +454,20 @@ export function KioskApp() {
         );
       case 'leaderboard': {
         // yourRank is shown only when the player is outside the top 10
-        // (guideline-04). Inside it, the highlighted row already says it.
-        const placement = placementFor(board, distanceMeters);
+        // (guideline-04); inside it, the highlighted row already says it.
+        //
+        // highlightRow being non-null IS "the player is on the board", so it
+        // answers the question directly. Asking placementFor here would be
+        // wrong: by this point the board already contains the player's own
+        // entry, and placementFor counts every entry scoring >= the score --
+        // including that one -- so a rank-10 finisher came out as #11.
+        const placement =
+          highlightRow !== null ? null : placementFor(board, distanceMeters);
         return (
           <Leaderboard
             hoveredId={hoveredId}
             entries={board}
-            yourRank={placement > LEADERBOARD.size ? placement : null}
+            yourRank={placement !== null && placement > LEADERBOARD.size ? placement : null}
             highlightRow={highlightRow}
             onHome={onLeaderboardDone}
           />

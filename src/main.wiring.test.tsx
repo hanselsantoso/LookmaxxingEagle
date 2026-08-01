@@ -375,7 +375,7 @@ describe('KioskApp wiring (main.tsx effects, not just the pure logic they call)'
     confirmSpy.mockRestore();
   });
 
-  it('E builds a CSV download locally and issues no network request', () => {
+  it('E builds a CSV download locally and issues no network request', async () => {
     window.localStorage.clear();
     seedBoardForToday();
 
@@ -407,10 +407,14 @@ describe('KioskApp wiring (main.tsx effects, not just the pure logic they call)'
     // The point of the export being a Blob: it must never become an upload.
     expect(fetchSpy).not.toHaveBeenCalled();
 
-    // The blob carries the real board, read through boardRef -- proving the
-    // listener sees live state despite not depending on `board`.
+    // The blob must carry the REAL board, read through boardRef -- this is what
+    // proves the listener sees live state despite not depending on `board`.
+    // Asserting only blob.type would pass even if the handler exported [].
     const blob = createUrl.mock.calls[0][0] as Blob;
     expect(blob.type).toBe('text/csv');
+    const csv = await blob.text();
+    expect(csv).toContain('rank,name,meters,title');
+    expect(csv).toContain('1,ABC,300,BIG W');
 
     fetchSpy.mockRestore();
     createUrl.mockRestore();

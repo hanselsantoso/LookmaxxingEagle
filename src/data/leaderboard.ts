@@ -94,7 +94,14 @@ export function qualifiesForTop10(entries: LeaderboardEntry[], meters: number): 
   return meters > entries[entries.length - 1].meters;
 }
 
-/** 1-based placement, counting everyone who beat this score. */
+/**
+ * 1-based placement, counting everyone who beat this score.
+ *
+ * CALLER BEWARE: this counts every entry scoring >= `meters`, so passing a
+ * board that already contains this player's own entry counts them as beating
+ * themselves and returns one too many. Ask it only about a score that is NOT
+ * on the board -- main.tsx uses `highlightRow` to know the difference.
+ */
 export function placementFor(entries: LeaderboardEntry[], meters: number): number {
   return entries.filter((x) => x.meters >= meters).length + 1;
 }
@@ -112,7 +119,13 @@ export function clearBoard(store: StoragePort): void {
 }
 
 function csvField(value: string | number): string {
-  const s = String(value);
+  let s = String(value);
+  // Spreadsheet formula injection: a field starting with = + - or @ is
+  // executed as a formula on open. No real input path can produce one today
+  // (names are 3 letters from a fixed A-Z grid, titles are fixed, meters is a
+  // non-negative number), but loadBoard validates types only -- anything
+  // written into storage out-of-band flows straight through here.
+  if (/^[=+\-@]/.test(s)) s = `'${s}`;
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 

@@ -128,6 +128,19 @@ describe('qualifiesForTop10', () => {
   });
 });
 
+describe('placementFor with the score already on the board', () => {
+  it('counts the players own entry -- which is why callers must not ask about a score already inserted', () => {
+    // Documents the trap that produced a "YOU: #11" for a rank-10 finisher.
+    // main.tsx now uses highlightRow to know the player is on the board and
+    // skips this call entirely; this test pins the behaviour so the next
+    // caller sees it.
+    const full = Array.from({ length: 10 }, (_, i) => e(`P${i}`, 1000 - i * 10));
+    const { entries, index } = insertScore(full, 'NEW', 915);
+    expect(index).toBe(9); // landed at rank 10
+    expect(placementFor(entries, 915)).toBe(11); // NOT the player's real rank
+  });
+});
+
 describe('placementFor', () => {
   it('is 1-based', () => {
     expect(placementFor([e('AAA', 100)], 200)).toBe(1);
@@ -171,5 +184,14 @@ describe('toCsv', () => {
   });
   it('quotes any field containing a comma so the CSV cannot be broken by copy', () => {
     expect(toCsv([e('ABC', 1, 'BIG, W')])).toContain('"BIG, W"');
+  });
+
+  it('neutralises a field that would open as a spreadsheet formula', () => {
+    // No real input path produces these -- loadBoard validates types only, so
+    // anything written into storage out-of-band would otherwise land in a
+    // spreadsheet as an executable formula.
+    for (const hostile of ['=1+1', '+1', '-1', '@SUM(A1)']) {
+      expect(toCsv([e(hostile, 1, 'MID')])).toContain(`'${hostile}`);
+    }
   });
 });

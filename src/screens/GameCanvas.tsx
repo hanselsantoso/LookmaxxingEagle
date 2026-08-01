@@ -39,6 +39,12 @@ function drawSprite(
 ): boolean {
   const img = registry.get(key);
   if (!img) return false;
+  // A strip exported at the wrong frame count decodes fine but has no pixels
+  // where this frame should be -- drawImage would paint nothing and the caller
+  // would believe a sprite was drawn, so the rectangle fallback would not fire
+  // and the bird would simply be invisible. Global Constraint 4 covers missing
+  // and corrupt assets; this covers wrong-sized ones.
+  if (img.naturalWidth < (frame + 1) * frameW || img.naturalHeight < frameH) return false;
   // Destination rounded to integer pixels (guideline-01). Physics keeps its
   // float precision; only the draw snaps.
   ctx.drawImage(img, frame * frameW, 0, frameW, frameH, Math.round(dx), Math.round(dy), frameW, frameH);

@@ -44,7 +44,6 @@ export const COPY = {
     title: 'COOKED',
     retry: 'RETRY',
     home: 'HOME',
-    roastFallback: '',
   },
   nameEntry: {
     title: 'PICK 3 LETTERS',
