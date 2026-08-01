@@ -51,7 +51,7 @@ export default function Leaderboard() {
         </div>
 
         <div className="mt-8 flex justify-center">
-          <PixelButton variant="accent">BEAT THE BOARD</PixelButton>
+          <PixelButton id="marketing-leaderboard-cta" variant="accent">BEAT THE BOARD</PixelButton>
         </div>
       </div>
     </section>

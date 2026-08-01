@@ -4,7 +4,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
-    setupFiles: ['@testing-library/jest-dom/vitest'],
+    setupFiles: ['src/vitest-setup.ts'],
     // Required so @testing-library/react's auto-cleanup (which checks
     // `typeof afterEach === 'function'` as a global) runs between tests;
     // without this, DOM nodes from prior tests in the same file leak

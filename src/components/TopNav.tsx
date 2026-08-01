@@ -43,7 +43,7 @@ export default function TopNav() {
         </ul>
 
         <div className="hidden lg:block">
-          <PixelButton size="sm" variant="magenta">
+          <PixelButton id="marketing-nav-play-desktop" size="sm" variant="magenta">
             PLAY NOW
           </PixelButton>
         </div>
@@ -72,7 +72,7 @@ export default function TopNav() {
             </li>
           ))}
           <li className="pt-2">
-            <PixelButton size="sm" variant="magenta" className="w-full">
+            <PixelButton id="marketing-nav-play-mobile" size="sm" variant="magenta" className="w-full">
               PLAY NOW
             </PixelButton>
           </li>

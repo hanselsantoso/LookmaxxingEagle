@@ -35,8 +35,8 @@ export default function Hero() {
           </p>
 
           <div className="mt-8 flex flex-wrap gap-4">
-            <PixelButton variant="accent">PLAY FREE</PixelButton>
-            <PixelButton variant="ghost">WATCH TRAILER</PixelButton>
+            <PixelButton id="marketing-hero-play" variant="accent">PLAY FREE</PixelButton>
+            <PixelButton id="marketing-hero-trailer" variant="ghost">WATCH TRAILER</PixelButton>
           </div>
 
           <p className="blink mt-6 font-[family-name:var(--font-display)] text-[10px] uppercase text-[var(--warn)]">
@@ -70,6 +70,7 @@ export default function Hero() {
                 </span>
               </div>
               <PixelButton
+                id="marketing-hero-curl"
                 size="sm"
                 variant="magenta"
                 onClick={() => setReps((r) => r + 1)}
