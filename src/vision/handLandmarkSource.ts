@@ -1,9 +1,19 @@
 import { FilesetResolver, HandLandmarker } from '@mediapipe/tasks-vision';
 import type { Point } from './types';
-import { shouldProcessFrame } from './poseSource';
-import { SYSTEM } from '../config';
 
 const INDEX_FINGER_TIP = 8;
+
+// Deliberately NOT SYSTEM.poseHz (30) -- running two models at full rate on the same
+// frames was the actual cause of the reported lag (real-world confirmed, not just the
+// doc's theoretical warning). Curl detection (the safety-critical game input) stays
+// untouched at pose's full 30Hz; only the cursor's fingertip source is throttled down.
+// One-Euro filtering on the receiving end (useVisionFrame.ts) smooths the coarser
+// sample rate into something that still reads as continuous motion.
+const HAND_HZ = 12;
+
+function shouldProcessHandFrame(lastProcessedMs: number, nowMs: number): boolean {
+  return nowMs - lastProcessedMs >= 1000 / HAND_HZ;
+}
 
 export interface HandFrame {
   t: number;
@@ -50,13 +60,18 @@ export function createHandLandmarkSource(
     landmarker = await HandLandmarker.createFromOptions(vision, {
       baseOptions: { modelAssetPath, delegate },
       runningMode: 'VIDEO',
-      numHands: 2,
+      // 1, not 2: detecting a second hand roughly doubles this model's own per-frame
+      // cost on top of already running alongside Pose Landmarker. Costs the two-
+      // handed hand-switch behavior (only one hand can be an active pointer at a
+      // time now) in exchange for real frame-rate headroom. Raise back to 2 if lag
+      // is gone and hand-switching is missed.
+      numHands: 1,
     });
   }
 
   function loop(nowMs: number) {
     if (!videoEl || !landmarker) return;
-    if (shouldProcessFrame(lastProcessedMs, nowMs)) {
+    if (shouldProcessHandFrame(lastProcessedMs, nowMs)) {
       try {
         const result = landmarker.detectForVideo(videoEl, nowMs);
         let left: Point | null = null;
