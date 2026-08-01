@@ -27,7 +27,7 @@ export function Tutorial({ hoveredId, onBack }: { hoveredId: string | null; onBa
         ))}
       </div>
       <PixelButton id="btn-back" variant="ghost" hovered={hoveredId === 'btn-back'} onClick={onBack}
-        style={{ position: 'absolute', left: 4, bottom: 4, width: 64, height: 20 }}>
+        style={{ position: 'absolute', left: 6, bottom: 6, width: 64, height: 20 }}>
         {COPY.tutorial.back}
       </PixelButton>
     </>

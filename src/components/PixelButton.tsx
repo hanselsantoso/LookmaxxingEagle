@@ -1,6 +1,6 @@
 import type { ButtonHTMLAttributes } from "react"
 
-type Variant = "accent" | "magenta" | "ghost"
+type Variant = "accent" | "magenta" | "ghost" | "muted"
 
 interface PixelButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "id"> {
   variant?: Variant
@@ -16,6 +16,12 @@ const variants: Record<Variant, string> = {
     "bg-[var(--accent-2)] text-[var(--ink)] border-[var(--paper)] data-[hover=true]:bg-[var(--paper)]",
   ghost:
     "bg-transparent text-[var(--paper)] border-[var(--panel-edge)] data-[hover=true]:bg-[var(--panel)] data-[hover=true]:border-[var(--accent)]",
+  // Disabled affordance for buttons that can't rely on partial opacity
+  // (guideline-01: "no partial opacity -- fully opaque or fully hidden").
+  // Fully opaque, painted with the panel/muted pair so it visibly recedes
+  // next to an `accent` sibling without ever dropping below alpha 1.
+  muted:
+    "bg-[var(--panel)] text-[var(--muted)] border-[var(--panel-edge)] data-[hover=true]:bg-[var(--panel)]",
 }
 
 export default function PixelButton({

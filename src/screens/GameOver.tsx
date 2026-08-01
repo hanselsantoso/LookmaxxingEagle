@@ -28,11 +28,11 @@ export function GameOver({
         &nbsp;
       </div>
       <PixelButton id="btn-retry" hovered={hoveredId === 'btn-retry'} onClick={onRetry}
-        style={{ position: 'absolute', left: '50%', top: 130, transform: 'translate(calc(-100% - 4px), 0)', width: 72, height: 24 }}>
+        style={{ position: 'absolute', left: '50%', top: 130, transform: 'translate(calc(-100% - 6px), 0)', width: 72, height: 24 }}>
         {COPY.gameOver.retry}
       </PixelButton>
       <PixelButton id="btn-home" variant="ghost" hovered={hoveredId === 'btn-home'} onClick={onGoHome}
-        style={{ position: 'absolute', left: '50%', top: 130, transform: 'translate(4px, 0)', width: 72, height: 24 }}>
+        style={{ position: 'absolute', left: '50%', top: 130, transform: 'translate(6px, 0)', width: 72, height: 24 }}>
         {COPY.gameOver.home}
       </PixelButton>
     </>

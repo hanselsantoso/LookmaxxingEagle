@@ -78,7 +78,7 @@ export function Leaderboard({
         </div>
       )}
       <PixelButton id="btn-home" hovered={hoveredId === 'btn-home'} onClick={onHome}
-        style={{ position: 'absolute', left: '50%', bottom: 4, transform: 'translateX(-50%)', width: 96, height: 24 }}>
+        style={{ position: 'absolute', left: '50%', bottom: 6, transform: 'translateX(-50%)', width: 96, height: 24 }}>
         {COPY.leaderboard.home}
       </PixelButton>
     </>

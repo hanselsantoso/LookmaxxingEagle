@@ -41,7 +41,7 @@ export function PositionSetup({
         <div id="pos-lock-ring" style={{ position: 'absolute', left: '50%', top: 85, transform: 'translate(-50%, -50%)', width: 20, height: 20, borderRadius: '50%', background: `conic-gradient(var(--accent) ${fillDeg}deg, rgba(61,224,213,0.2) ${fillDeg}deg)` }} />
       )}
       <PixelButton id="btn-back" variant="ghost" hovered={hoveredId === 'btn-back'} onClick={onBack}
-        style={{ position: 'absolute', left: 4, bottom: 4, width: 64, height: 20 }}>
+        style={{ position: 'absolute', left: 6, bottom: 6, width: 64, height: 20 }}>
         {COPY.positionSetup.back}
       </PixelButton>
     </>

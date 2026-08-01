@@ -22,11 +22,11 @@ export function Home({
         {COPY.home.start}
       </PixelButton>
       <PixelButton id="btn-tutorial" variant="ghost" hovered={hoveredId === 'btn-tutorial'} onClick={onTutorial}
-        style={{ position: 'absolute', left: '50%', top: 102, transform: 'translateX(-50%)', width: 96, height: 24 }}>
+        style={{ position: 'absolute', left: '50%', top: 106, transform: 'translateX(-50%)', width: 96, height: 24 }}>
         {COPY.home.tutorial}
       </PixelButton>
       <PixelButton id="btn-exit" variant="ghost" hovered={hoveredId === 'btn-exit'} onClick={onExit}
-        style={{ position: 'absolute', left: '50%', top: 134, transform: 'translateX(-50%)', width: 96, height: 24 }}>
+        style={{ position: 'absolute', left: '50%', top: 142, transform: 'translateX(-50%)', width: 96, height: 24 }}>
         {COPY.home.exit}
       </PixelButton>
       {/* Placeholder box, final sprite from assets.json later — Global Constraint 12 */}

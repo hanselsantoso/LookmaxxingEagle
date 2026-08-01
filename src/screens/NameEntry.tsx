@@ -52,7 +52,7 @@ export function NameEntry({
           screen per guideline-04-inventory.md; flag for early real-person testing. */}
       <div
         style={{
-          position: 'absolute', left: '50%', top: 56, transform: 'translateX(-50%)',
+          position: 'absolute', left: '50%', top: 50, transform: 'translateX(-50%)',
           display: 'grid', gridTemplateColumns: 'repeat(7, 26px)', gap: 4,
         }}
       >
@@ -84,11 +84,14 @@ export function NameEntry({
       </div>
 
       <PixelButton id="btn-del" variant="ghost" hovered={hoveredId === 'btn-del'} onClick={onDelete}
-        style={{ position: 'absolute', left: '50%', top: 158, transform: 'translate(calc(-100% - 4px), 0)', width: 48, height: 20 }}>
+        style={{ position: 'absolute', left: '50%', top: 154, transform: 'translate(calc(-100% - 6px), 0)', width: 48, height: 20 }}>
         {COPY.nameEntry.delete}
       </PixelButton>
-      <PixelButton id="btn-ok" hovered={hoveredId === 'btn-ok'} onClick={onConfirm} disabled={!complete}
-        style={{ position: 'absolute', left: '50%', top: 158, transform: 'translate(4px, 0)', width: 48, height: 20, opacity: complete ? 1 : 0.4 }}>
+      {/* Disabled state is a palette swap (accent -> muted), not an opacity fade --
+          guideline-01 forbids partial opacity ("fully opaque or fully hidden").
+          `disabled` still gates the click handler; this only changes the paint. */}
+      <PixelButton id="btn-ok" variant={complete ? 'accent' : 'muted'} hovered={hoveredId === 'btn-ok'} onClick={onConfirm} disabled={!complete}
+        style={{ position: 'absolute', left: '50%', top: 154, transform: 'translate(6px, 0)', width: 48, height: 20 }}>
         {COPY.nameEntry.confirm}
       </PixelButton>
     </>

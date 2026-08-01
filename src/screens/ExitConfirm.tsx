@@ -16,14 +16,14 @@ export function ExitConfirm({
         {COPY.exitConfirm.question}
       </div>
       <PixelButton id="btn-yes" variant="ghost" hovered={hoveredId === 'btn-yes'} onClick={onYes}
-        style={{ position: 'absolute', left: '50%', top: 100, transform: 'translate(calc(-100% - 4px), 0)', width: 64, height: 24 }}>
+        style={{ position: 'absolute', left: '50%', top: 100, transform: 'translate(calc(-100% - 6px), 0)', width: 64, height: 24 }}>
         {COPY.exitConfirm.yes}
       </PixelButton>
       {/* btn-no carries the default/pre-hovered look per the inventory's "hesitation
           resolves to staying" note -- accent variant so it reads as the default choice,
           visually distinct from btn-yes's recessive ghost variant. */}
       <PixelButton id="btn-no" hovered={hoveredId === 'btn-no'} onClick={onNo}
-        style={{ position: 'absolute', left: '50%', top: 100, transform: 'translate(4px, 0)', width: 64, height: 24 }}>
+        style={{ position: 'absolute', left: '50%', top: 100, transform: 'translate(6px, 0)', width: 64, height: 24 }}>
         {COPY.exitConfirm.no}
       </PixelButton>
     </>

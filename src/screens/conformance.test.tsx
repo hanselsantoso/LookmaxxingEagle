@@ -121,6 +121,47 @@ describe('screen visual conformance', () => {
       for (const gap of gaps) expect(gap).toBeGreaterThanOrEqual(12);
     });
 
+    it('side-by-side button pairs centred via left:50%+translate clear a 12px gap', () => {
+      // boxesFor() reads NaN for `left` on any button positioned with
+      // left:50% + a translate (the centring pattern GameOver, ExitConfirm,
+      // and NameEntry all use for their paired buttons), so the >=6px-edge
+      // test above never exercises the horizontal gap *between* those pairs
+      // -- a regression in either button's offset would pass silently
+      // (Task 1 finding (d), assigned to Task 3 as coverage gap (D)).
+      //
+      // Each pair sits at left:50% with one button translated
+      // `calc(-100% - Npx)` (its right edge N px left of stage-centre) and
+      // the other translated `Npx` (its left edge N px right of
+      // stage-centre), so the real horizontal gap between them is exactly
+      // 2*N. Reading N off each side independently and asserting N>=6px
+      // (gap>=12px) catches a regression on either leg, without needing to
+      // resolve the `calc()` / `%` layout math jsdom doesn't do.
+      const offsetPx = (transform: string): number | null => {
+        const m = transform.match(/(-?\d+(?:\.\d+)?)px/);
+        return m ? Number.parseFloat(m[1]) : null;
+      };
+
+      const pairs: Array<[string, ReactElement, string, string]> = [
+        ['GameOver', <GameOver hoveredId={null} distanceMeters={888} onRetry={noop} onGoHome={noop} />, 'btn-retry', 'btn-home'],
+        ['ExitConfirm', <ExitConfirm hoveredId={null} onYes={noop} onNo={noop} />, 'btn-yes', 'btn-no'],
+        ['NameEntry', <NameEntry hoveredId={null} name={['A']} onLetter={noop} onDelete={noop} onConfirm={noop} />, 'btn-del', 'btn-ok'],
+      ];
+
+      for (const [name, element, leftId, rightId] of pairs) {
+        const { container } = render(element);
+        const leftEl = container.querySelector<HTMLElement>(`#${leftId}`);
+        const rightEl = container.querySelector<HTMLElement>(`#${rightId}`);
+        expect(leftEl, `${name}/${leftId} not found`).toBeTruthy();
+        expect(rightEl, `${name}/${rightId} not found`).toBeTruthy();
+        const leftOffset = offsetPx(leftEl!.style.transform);
+        const rightOffset = offsetPx(rightEl!.style.transform);
+        expect(leftOffset, `${name}/${leftId} has no parseable translate offset`).not.toBeNull();
+        expect(rightOffset, `${name}/${rightId} has no parseable translate offset`).not.toBeNull();
+        expect(leftOffset!, `${name}/${leftId} offset`).toBeGreaterThanOrEqual(6);
+        expect(rightOffset!, `${name}/${rightId} offset`).toBeGreaterThanOrEqual(6);
+      }
+    });
+
     it('every interactive target meets the 48x20 minimum (letter grid excepted)', () => {
       const violations: string[] = [];
       for (const [name, element] of SCREENS) {
