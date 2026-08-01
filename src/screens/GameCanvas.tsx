@@ -45,8 +45,14 @@ export function GameCanvas({ stateRef }: GameCanvasProps) {
         ctx.fillRect(gate.x, gapBottom, GATE.width, STAGE.height - gapBottom);
       }
 
-      // Bird: one placeholder rect at its real hitbox size/position, red once
-      // crashed so a booth operator can see at a glance that a round ended.
+      // Bird: one placeholder rect at its real hitbox size/position, drawn in
+      // COLORS.danger when state.collided is true. In practice this branch is
+      // defensive only: main.tsx mounts GameCanvas exclusively for the
+      // 'countdown' and 'playHud' screens, and useGameLoop dispatches
+      // GAME_OVER the same tick a collision is detected, so the screen flips
+      // to 'gameOver' and this canvas unmounts before a red frame can render.
+      // Kept in case the mount gating ever changes to keep the canvas alive
+      // into 'gameOver'.
       ctx.fillStyle = state.collided ? COLORS.danger : COLORS.accent;
       ctx.fillRect(BIRD.x - BIRD.hitboxW / 2, state.bird.y - BIRD.hitboxH / 2, BIRD.hitboxW, BIRD.hitboxH);
 
