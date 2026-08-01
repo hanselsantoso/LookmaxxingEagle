@@ -41,8 +41,15 @@ export function Leaderboard({
             transform: 'translateX(-50%)',
             width: 280,
             height: 12,
+            // Solid, fully opaque -- no partial opacity (guideline-01 / Global
+            // Constraint 7). The old 0.25 was a translucent wash; that's
+            // unnecessary here since the row list below renders *after* this
+            // div in DOM order with no z-index, so its text always paints on
+            // top regardless of this bar's alpha. The `blink` class already
+            // supplies the flash: its keyframes hold opacity at exactly 1 or
+            // exactly 0 (steps(1), never in between), so this bar reads as a
+            // solid accent flash rather than a dim tint.
             backgroundColor: 'var(--accent)',
-            opacity: 0.25,
             pointerEvents: 'none',
           }}
         />

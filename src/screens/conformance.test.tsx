@@ -1,13 +1,18 @@
 // src/screens/conformance.test.tsx
 //
-// Guards the two rules the booth UI kept breaking, per the project's own
-// guidelines. Both are cheap to violate in a style object and invisible in
+// Guards the rules the booth UI kept breaking, per the project's own
+// guidelines. All are cheap to violate in a style object and invisible in
 // review, so they get a test rather than a code comment:
 //   - guideline-01: only 7/14/21px font sizes (the bitmap grid). A bitmap
 //     font at 10px renders between pixels and reads as "broken".
 //   - guideline-02: interactive elements need >=12px between them and >=6px
 //     from the stage edge, because a hand tracked from 2m carries several
 //     pixels of jitter.
+//   - guideline-01 / Global Constraint 7: no partial opacity. Elements are
+//     fully opaque or fully hidden -- nothing between 0 and 1. This one went
+//     unnoticed in two screens (NameEntry's letter grid, Leaderboard's
+//     highlight bar) until a manual review caught it after Task 3's first
+//     pass, precisely because nothing asserted it.
 import { describe, it, expect } from 'vitest';
 import { render } from '@testing-library/react';
 import type { ReactElement } from 'react';
@@ -174,5 +179,48 @@ describe('screen visual conformance', () => {
       }
       expect(violations).toEqual([]);
     });
+  });
+
+  describe('no partial opacity: elements are fully opaque or fully hidden', () => {
+    // guideline-01 / Global Constraint 7: "No partial opacity | Elements are
+    // fully opaque or fully hidden. Nothing between 0 and 1." A blinking
+    // element (the `blink` CSS class) is legal -- its keyframes hold opacity
+    // at exactly 1 or exactly 0, steps(1), never in between -- so this only
+    // flags a *declared inline* opacity strictly between 0 and 1, which is
+    // exactly the shape both past violations took (0.4 and 0.25).
+    //
+    // Two of this rule's states are conditional and the shared SCREENS
+    // fixture never reaches them, so bespoke extra fixtures are added here --
+    // without them this guard would silently skip the exact two elements it
+    // exists to cover:
+    //  - Leaderboard's highlight bar only renders when `highlightRow` is set
+    //    (SCREENS uses `highlightRow={null}`).
+    //  - NameEntry's letter-grid cells only take their disabled/`complete`
+    //    branch once all 3 name slots are filled (SCREENS uses
+    //    `name={['A']}`, length 1 -- `complete` is false there, so a
+    //    regression in the `complete ? ... : ...` branch would pass
+    //    unnoticed against that fixture alone).
+    const OPACITY_SCREENS: Array<[string, ReactElement]> = [
+      ...SCREENS,
+      ['Leaderboard (highlighted row)', <Leaderboard hoveredId={null} entries={[]} yourRank={null} highlightRow={2} onHome={noop} />],
+      ['NameEntry (complete)', <NameEntry hoveredId={null} name={['A', 'B', 'C']} onLetter={noop} onDelete={noop} onConfirm={noop} />],
+    ];
+
+    for (const [name, element] of OPACITY_SCREENS) {
+      it(`${name} declares no inline opacity strictly between 0 and 1`, () => {
+        const { container } = render(element);
+        const violations: string[] = [];
+        for (const el of Array.from(container.querySelectorAll<HTMLElement>('*'))) {
+          const raw = el.style.opacity;
+          if (!raw) continue;
+          const value = Number.parseFloat(raw);
+          if (Number.isNaN(value)) continue;
+          if (value > 0 && value < 1) {
+            violations.push(`${el.id || el.tagName.toLowerCase()}: ${raw}`);
+          }
+        }
+        expect(violations).toEqual([]);
+      });
+    }
   });
 });

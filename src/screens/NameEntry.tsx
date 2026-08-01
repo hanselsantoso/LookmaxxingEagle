@@ -71,10 +71,15 @@ export function NameEntry({
                 fontFamily: 'var(--font-display)', fontSize: 14,
                 border: '2px solid var(--panel-edge)',
                 backgroundColor: isHovered ? 'var(--accent)' : 'var(--panel)',
-                color: isHovered ? 'var(--ink)' : 'var(--paper)',
+                // Disabled (complete === true, all 3 slots filled) is a palette
+                // swap -- text drops from --paper to --muted -- not an opacity
+                // fade; guideline-01 / Global Constraint 7 forbid partial
+                // opacity. isHovered can't be true once complete (dwell can't
+                // target a disabled button), but the ternary keeps the two
+                // states independent and mirrors btn-ok's fix below.
+                color: complete ? 'var(--muted)' : isHovered ? 'var(--ink)' : 'var(--paper)',
                 transform: isHovered ? 'scale(1.3)' : 'scale(1)',
                 cursor: complete ? 'default' : 'pointer',
-                opacity: complete ? 0.4 : 1,
               }}
             >
               {letter}
