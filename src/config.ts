@@ -12,8 +12,13 @@ export const CURL = {
 };
 
 export const CURSOR = {
-  reachBoxWidthRatio: 2.2,
-  reachBoxHeightRatio: 1.6,
+  // Lowered from 2.2/1.6 -- tester reported the reach box felt effortful to sweep
+  // (had to move the wrist a lot to cross the screen). Per the doc's own tuning
+  // guide: "screen corners unreachable -> lower reachBoxWidthRatio/HeightRatio."
+  // Smaller box = same physical arm movement covers more screen. If this now feels
+  // TOO twitchy/wild, raise both back up partway -- don't jump straight to 2.2/1.6.
+  reachBoxWidthRatio: 1.8,
+  reachBoxHeightRatio: 1.3,
   reachBoxUpBias: 0.65,
   handRaiseThreshold: 0.15,
   handSwitchHysteresis: 0.25,
