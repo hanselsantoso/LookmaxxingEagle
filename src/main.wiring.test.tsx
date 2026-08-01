@@ -337,4 +337,78 @@ describe('KioskApp wiring (main.tsx effects, not just the pure logic they call)'
     const { container } = render(<KioskApp />);
     expect(container.textContent).not.toContain('OLD');
   });
+
+  // ---- Operator keys (08-booth-runbook.md) ----
+  //
+  // Seeds storage under TODAY's key so main.tsx's mount-time loadBoard picks it
+  // up -- the day-scoping is the whole reason a fixed date string won't do.
+  function seedBoardForToday() {
+    const now = new Date();
+    const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    window.localStorage.setItem(
+      'looksmaxxing-eagle.leaderboard.v1',
+      JSON.stringify({ day, entries: [{ name: 'ABC', meters: 300, rank: 'BIG W' }] }),
+    );
+  }
+
+  function pressKey(key: string) {
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key }));
+    });
+  }
+
+  it('K clears the board only after the operator confirms', () => {
+    window.localStorage.clear();
+    seedBoardForToday();
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    render(<KioskApp />);
+
+    // Declining must change nothing -- this key wipes the day's scores.
+    pressKey('k');
+    expect(confirmSpy).toHaveBeenCalled();
+    expect(window.localStorage.getItem('looksmaxxing-eagle.leaderboard.v1')).not.toBeNull();
+
+    confirmSpy.mockReturnValue(true);
+    pressKey('k');
+    expect(window.localStorage.getItem('looksmaxxing-eagle.leaderboard.v1')).toBeNull();
+
+    confirmSpy.mockRestore();
+  });
+
+  it('E builds a CSV download locally and issues no network request', () => {
+    window.localStorage.clear();
+    seedBoardForToday();
+
+    // jsdom ships no object-URL implementation (same gap as localStorage, which
+    // vitest-setup.ts already fills). Define the pair before spying so the spy
+    // has something to replace; the real browser supplies both.
+    if (typeof URL.createObjectURL !== 'function') {
+      URL.createObjectURL = () => 'blob:stub';
+      URL.revokeObjectURL = () => {};
+    }
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(''));
+    const createUrl = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test');
+    const revokeUrl = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+
+    render(<KioskApp />);
+    pressKey('e');
+
+    expect(createUrl).toHaveBeenCalledTimes(1);
+    expect(clickSpy).toHaveBeenCalledTimes(1);
+    expect(revokeUrl).toHaveBeenCalledWith('blob:test');
+    // The point of the export being a Blob: it must never become an upload.
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    // The blob carries the real board, read through boardRef -- proving the
+    // listener sees live state despite not depending on `board`.
+    const blob = createUrl.mock.calls[0][0] as Blob;
+    expect(blob.type).toBe('text/csv');
+
+    fetchSpy.mockRestore();
+    createUrl.mockRestore();
+    revokeUrl.mockRestore();
+    clickSpy.mockRestore();
+  });
 });

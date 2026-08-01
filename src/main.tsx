@@ -9,8 +9,8 @@ import { isPresent } from './vision/presence';
 import { Overlay } from './debug/Overlay';
 import { CameraPreview } from './debug/CameraPreview';
 import { CURSOR, PRESENCE, SYSTEM, LEADERBOARD } from './config';
-import { loadBoard, saveBoard, insertScore, qualifiesForTop10, placementFor, bestToday } from './data/leaderboard';
-import { roastForMeters } from './data/copy';
+import { loadBoard, saveBoard, insertScore, qualifiesForTop10, placementFor, bestToday, clearBoard, toCsv, todayKey } from './data/leaderboard';
+import { roastForMeters, OPERATOR_COPY } from './data/copy';
 
 import { Attract } from './screens/Attract';
 import { Home } from './screens/Home';
@@ -101,6 +101,12 @@ export function KioskApp() {
     loadBoard(window.localStorage, new Date()),
   );
   const [highlightRow, setHighlightRow] = useState<number | null>(null);
+
+  // Lets the operator-key effect read the live board without taking `board` as
+  // a dependency -- see the comment on that effect for why re-binding a global
+  // keydown listener per score is a hazard this codebase has already been bitten by.
+  const boardRef = useRef<LeaderboardEntry[]>(board);
+  boardRef.current = board;
 
   // Reset per-screen session state on entry.
   useEffect(() => {
@@ -234,16 +240,37 @@ export function KioskApp() {
           break;
         case 'k':
         case 'K':
-          // Clear leaderboard -- Phase 4. No-op for now.
+          // Wipes today's scores and cannot be undone, so it asks first.
+          // window.confirm is the only blocking dialog in the app and that is
+          // deliberate: an operator standing at a booth must not be able to
+          // erase the day's board with one stray keypress in front of a queue.
+          if (window.confirm(OPERATOR_COPY.clearConfirm)) {
+            clearBoard(window.localStorage);
+            setBoard([]);
+            setHighlightRow(null);
+          }
           break;
         case 'e':
-        case 'E':
-          // Export CSV -- Phase 4. No-op for now.
+        case 'E': {
+          // Local Blob download only. Global Constraint 1 forbids runtime
+          // network requests, so this must never grow into an upload.
+          const csv = toCsv(boardRef.current);
+          const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `leaderboard-${todayKey(new Date())}.csv`;
+          a.click();
+          URL.revokeObjectURL(url);
           break;
+        }
       }
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
+    // Deliberately NOT depending on `board`: this effect binds a global keydown
+    // listener, and re-subscribing it every time a score lands is the same
+    // re-subscription hazard documented above for onCountdownDone. 'E' reads the
+    // live board through boardRef instead, so the listener is bound once.
   }, [dispatch]);
 
   // Commits the score to the board before navigating away. Ordering matters:

@@ -67,6 +67,12 @@ export const COPY = {
   },
 } as const;
 
+// Operator-facing, not player-facing, so it stays out of COPY's screen sections.
+// Shown in the one blocking dialog the app has -- see main.tsx's 'K' handler.
+export const OPERATOR_COPY = {
+  clearConfirm: "Clear today's leaderboard? This cannot be undone.",
+} as const;
+
 // Distance -> rank title, per the inventory's rank ladder. Placeholder-tier
 // content (Phase 4 owns the roast/voice); values themselves are the real spec.
 export const RANK_TITLES = [
