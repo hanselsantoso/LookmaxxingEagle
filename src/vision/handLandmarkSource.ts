@@ -102,11 +102,14 @@ export function createHandLandmarkSource(
   return {
     async start(video: HTMLVideoElement) {
       videoEl = video;
-      try {
-        await init('GPU');
-      } catch {
-        await init('CPU');
-      }
+      // CPU, not GPU-then-fallback: Pose Landmarker is already running its own GPU
+      // inference every ~33ms. A second model also requesting the GPU delegate
+      // contends for the same context/queue, which reads as input delay even after
+      // throttling the sample rate down -- confirmed by a live tester still seeing
+      // lag after the Hz/numHands mitigations. Going straight to CPU trades slower
+      // per-call inference for zero GPU queue contention; at 12Hz/1-hand this should
+      // net out faster in practice than GPU-but-waiting-in-line.
+      await init('CPU');
       handle = video.requestVideoFrameCallback(loop);
     },
     stop() {
