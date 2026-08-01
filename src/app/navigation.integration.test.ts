@@ -13,7 +13,7 @@
 // transitions end to end on real hardware. That requires a human, a camera, and an
 // unplugged mouse.
 import { describe, it, expect } from 'vitest';
-import { transition, type ScreenName, type RouterEvent } from './Router';
+import { transition, type ScreenName, type RouterEvent } from './routerTransition';
 
 function run(start: ScreenName, events: RouterEvent[]): ScreenName {
   return events.reduce((screen, event) => transition(screen, event), start);

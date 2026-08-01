@@ -25,18 +25,30 @@ const LANDMARK_KEYS: (keyof PoseFrame)[] = [
 ];
 
 /**
- * Small always-visible camera preview with a live skeleton overlay, so a tester
- * gets immediate visual feedback that the camera is on and MediaPipe is actually
- * tracking their arms, instead of staring at a blank page with no idea whether
- * anything is happening. Purely a debug/preview aid — draws directly from the
- * same filtered landmarks the detectors consume, doesn't feed back into any logic.
+ * Camera preview with a live skeleton overlay, so a tester gets immediate visual
+ * feedback that the camera is on and MediaPipe is actually tracking their arms.
+ * Purely a debug/preview aid — draws directly from the same filtered landmarks the
+ * detectors consume, doesn't feed back into any logic.
+ *
+ * IMPORTANT: this component owns the <video> element the whole vision pipeline
+ * reads frames off of (useVisionFrame attaches getUserMedia's stream to videoRef).
+ * That means this component must always be MOUNTED, even when visually hidden
+ * (`visible={false}`) — gating it behind a conditional render (e.g. Phase 2's debug
+ * 'D' toggle) would unmount the <video> element and break the camera entirely
+ * whenever debug mode is off, which is the default state. Use the `visible` prop to
+ * hide it, never conditional rendering. Also avoid `display: none`/`visibility:
+ * hidden` for the same reason at the CSS level — some browsers throttle or pause
+ * requestVideoFrameCallback on display:none video elements; hidden mode instead
+ * moves the box off-screen while staying "visible" from the browser's perspective.
  */
 export function CameraPreview({
   videoRef,
   landmarks,
+  visible,
 }: {
   videoRef: RefObject<HTMLVideoElement | null>;
   landmarks: PoseFrame | null;
+  visible: boolean;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -78,7 +90,10 @@ export function CameraPreview({
     <div
       style={{
         position: 'fixed',
-        left: 8,
+        // Off-screen (not display:none/visibility:hidden) when hidden, so the
+        // browser never has a reason to throttle requestVideoFrameCallback on the
+        // <video> element inside — see the component doc comment above.
+        left: visible ? 8 : -9999,
         bottom: 8,
         zIndex: 10001,
         width: WIDTH,

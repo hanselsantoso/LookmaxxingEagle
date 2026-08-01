@@ -1,6 +1,6 @@
 // src/app/Router.test.ts
 import { describe, it, expect } from 'vitest';
-import { transition } from './Router';
+import { transition } from './routerTransition';
 
 describe('Router transition', () => {
   it('Attract -> Home on PERSON_DETECTED', () => {
@@ -59,4 +59,4 @@ describe('Router transition', () => {
   });
 });
 
-type ScreenNameForTest = import('./Router').ScreenName;
+type ScreenNameForTest = import('./routerTransition').ScreenName;

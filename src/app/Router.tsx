@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { transition, type ScreenName, type RouterEvent } from './Router';
+import { transition, type ScreenName, type RouterEvent } from './routerTransition';
 import type { VisionFrame } from '../vision/types';
 import { PRESENCE } from '../config';
 

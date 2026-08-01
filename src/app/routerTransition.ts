@@ -1,4 +1,8 @@
-// src/app/Router.ts (logic) — Router.tsx wraps this with the React component
+// src/app/routerTransition.ts — pure transition table. Router.tsx wraps this with
+// the React component. Deliberately NOT named Router.ts: sharing a basename with
+// Router.tsx makes './Router' an ambiguous import specifier (Node/TS extension
+// resolution picks .ts over .tsx, silently resolving to the wrong file and hiding
+// useRouter/the component) -- caught via a real tsc error while wiring main.tsx.
 export type ScreenName =
   | 'attract' | 'home' | 'tutorial' | 'positionSetup' | 'armCheck' | 'countdown'
   | 'playHud' | 'gameOver' | 'nameEntry' | 'leaderboard' | 'exitConfirm' | 'noCamera';

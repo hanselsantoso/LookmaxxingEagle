@@ -1,169 +1,275 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import ReactDOM from 'react-dom/client';
+import { Stage } from './app/Stage';
+import { useRouter } from './app/Router';
+import { CursorOverlay, hitTestId } from './app/CursorOverlay';
+import { useVisionFrame } from './vision/useVisionFrame';
 import { Overlay } from './debug/Overlay';
 import { CameraPreview } from './debug/CameraPreview';
-import { CursorDot } from './debug/CursorDot';
-import { useVisionFrame } from './vision/useVisionFrame';
+import { CURSOR, PRESENCE } from './config';
+
+import { Attract } from './screens/Attract';
+import { Home } from './screens/Home';
+import { Tutorial } from './screens/Tutorial';
+import { PositionSetup, type PositionState } from './screens/PositionSetup';
+import { ArmCheck } from './screens/ArmCheck';
+import { Countdown } from './screens/Countdown';
+import { PlayHud } from './screens/PlayHud';
+import { GameOver } from './screens/GameOver';
+import { NameEntry } from './screens/NameEntry';
+import { Leaderboard } from './screens/Leaderboard';
+import { ExitConfirm } from './screens/ExitConfirm';
+import { NoCamera } from './screens/NoCamera';
+
 import './index.css';
 
-// Phase 1 debug harness. This intentionally does NOT mount the marketing site's
-// <App /> — it's a bare-bones runnable surface to exercise the vision pipeline
-// (camera or fixture replay -> curl detector x2 + hand cursor -> debug overlay)
-// end to end in a real browser. The marketing site returns as its own route/entry
-// in a later phase.
-function DebugHarness() {
+// Phase 2 real shell — replaces Phase 1's DebugHarness as the app root. Retired
+// from Phase 1: the #test-target stub button (CursorOverlay + the real screens
+// replace its entire purpose) and the 'R'/'S' fixture-recorder keybindings (that
+// tooling did its job; Task 11 gives 'R' its real operator meaning). Kept and
+// relocated: CameraPreview (always mounted per its own doc comment, now gated
+// visually rather than by conditional render) and the numeric debug Overlay, both
+// behind 'D' — genuinely useful for a real booth's NO CAMERA troubleshooting
+// (08-booth-runbook.md), not just a Phase 1 dev convenience.
+function KioskApp() {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [overlayVisible, setOverlayVisible] = useState(false);
-  const [flashClickAt, setFlashClickAt] = useState<number | null>(null);
-  // Task 9 fixture recorder debug controls: 'R' toggles capture on/off, 'S' downloads
-  // whatever has been captured so far as a .jsonl fixture. Off by default so idle
-  // camera time isn't captured by accident.
-  const [isRecording, setIsRecording] = useState(false);
 
   const replayFixture = new URLSearchParams(window.location.search).get('replay') ?? undefined;
-  // Phase 1 harness has no UI toggle for light mode yet (Task 12+ concern) — fixed off.
+  // No Light Mode UI toggle yet -- Phase 3 physics concern. 'L' is stubbed below.
   const lightMode = false;
 
-  const { frame, leftArmState, rightArmState, flapLog, lastClick, error, landmarks, downloadFixture } =
-    useVisionFrame(videoRef, { replayFixture, lightMode, isRecording });
+  // Production hit-test: reads the real #stage element's letterboxed rect (Task 7),
+  // injected into useVisionFrame rather than imported directly by it, keeping the
+  // vision layer decoupled from any specific screen/button implementation.
+  const hoverTargetAt = useCallback((stageX: number, stageY: number) => {
+    return hitTestId(stageX, stageY, document.getElementById('stage'));
+  }, []);
 
-  // 'D' toggles the debug overlay (off by default per the spec); 'R' toggles fixture
-  // recording; 'S' downloads whatever has been recorded so far as a timestamped
-  // .jsonl fixture, for the human validation session (Task 12).
+  const [dwellMs, setDwellMs] = useState<number | undefined>(undefined);
+
+  const { frame, leftArmState, rightArmState, flapLog, error, landmarks } = useVisionFrame(videoRef, {
+    replayFixture,
+    lightMode,
+    isRecording: false,
+    hoverTargetAt,
+    dwellMs,
+  });
+
+  const { screen, dispatch } = useRouter({ visionFrame: frame, cameraError: error });
+
+  // ---- Screen-local session state ----
+  const [armReps, setArmReps] = useState(0);
+  const [armIdleTooLong, setArmIdleTooLong] = useState(false);
+  const [lockProgress, setLockProgress] = useState(0);
+  // Placeholder session score -- Phase 3's canvas/collision system produces a real
+  // one. Set by PlayHud's temporary debug game-over trigger for now.
+  const [sessionDistance, setSessionDistance] = useState(0);
+  const [enteredName, setEnteredName] = useState<string[]>([]);
+
+  // Reset per-screen session state on entry.
+  useEffect(() => {
+    if (screen === 'armCheck') {
+      setArmReps(0);
+      setArmIdleTooLong(false);
+    }
+    if (screen === 'positionSetup') setLockProgress(0);
+    if (screen === 'nameEntry') setEnteredName([]);
+  }, [screen]);
+
+  // Name Entry's letter grid needs the shorter dwell (CURSOR.dwellMsLetterGrid);
+  // every other screen uses stepCursor's default (CURSOR.dwellMs).
+  useEffect(() => {
+    setDwellMs(screen === 'nameEntry' ? CURSOR.dwellMsLetterGrid : undefined);
+  }, [screen]);
+
+  // Arm Check: count valid curls landing while this screen is active, advance once
+  // PRESENCE.armCheckRepsRequired (3) are reached.
+  useEffect(() => {
+    if (screen !== 'armCheck' || frame.flaps.length === 0) return;
+    setArmReps((r) => Math.min(PRESENCE.armCheckRepsRequired, r + frame.flaps.length));
+    setArmIdleTooLong(false);
+  }, [frame.flaps, screen]);
+
+  useEffect(() => {
+    if (screen !== 'armCheck') return;
+    const timer = setTimeout(() => setArmIdleTooLong(true), 4000);
+    return () => clearTimeout(timer);
+    // Re-arm the idle timer every time a rep lands (armReps changes), same idle-
+    // timeout pattern used elsewhere -- no new config value needed.
+  }, [screen, armReps]);
+
+  useEffect(() => {
+    if (screen === 'armCheck' && armReps >= PRESENCE.armCheckRepsRequired) {
+      dispatch({ type: 'ARM_CHECK_PASSED' });
+    }
+  }, [screen, armReps, dispatch]);
+
+  // Position Setup: data-state is a pure function of live presence/arm visibility;
+  // the lock ring is a simple wall-clock timer, same reasoning as Router.tsx's
+  // presence-timeout effect for why Date.now() is fine at this UI layer.
+  const positionState: PositionState = !frame.armsVisible
+    ? 'arms'
+    : frame.presence === 'too_far'
+      ? 'far'
+      : frame.presence === 'too_close'
+        ? 'close'
+        : frame.presence === 'ok'
+          ? 'ok'
+          : 'arms';
+
+  useEffect(() => {
+    if (screen !== 'positionSetup' || positionState !== 'ok') {
+      setLockProgress(0);
+      return;
+    }
+    const start = Date.now();
+    const id = setInterval(() => {
+      const progress = Math.min(1, (Date.now() - start) / PRESENCE.positionLockMs);
+      setLockProgress(progress);
+      if (progress >= 1) {
+        clearInterval(id);
+        dispatch({ type: 'POSITION_LOCKED' });
+      }
+    }, 50);
+    return () => clearInterval(id);
+  }, [screen, positionState, dispatch]);
+
+  // Operator keys (08-booth-runbook.md). 'R'/'S' fixture-recording from Phase 1 are
+  // retired -- that tooling's job is done. 'D' keeps its meaning (debug toggle).
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
-      if (e.key === 'd' || e.key === 'D') {
-        setOverlayVisible((v) => !v);
-      } else if (e.key === 'r' || e.key === 'R') {
-        setIsRecording((v) => !v);
-      } else if (e.key === 's' || e.key === 'S') {
-        downloadFixture(`fixture-${Date.now()}.jsonl`);
+      if (e.ctrlKey && e.shiftKey && (e.key === 'q' || e.key === 'Q')) {
+        // Real quit -- Phase 5 booth hardening. No-op for now.
+        return;
+      }
+      switch (e.key) {
+        case 'd':
+        case 'D':
+          setOverlayVisible((v) => !v);
+          break;
+        case 'r':
+        case 'R':
+          dispatch({ type: 'OPERATOR_RESET' });
+          break;
+        case 'm':
+        case 'M':
+          // Mute -- Phase 4 audio. No-op for now.
+          break;
+        case 'l':
+        case 'L':
+          // Light Mode -- Phase 3 physics. No-op for now.
+          break;
+        case 'k':
+        case 'K':
+          // Clear leaderboard -- Phase 4. No-op for now.
+          break;
+        case 'e':
+        case 'E':
+          // Export CSV -- Phase 4. No-op for now.
+          break;
       }
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [downloadFixture]);
+  }, [dispatch]);
 
-  // Flash the test target briefly on a dwell-click so a human tester can visually
-  // confirm the click actually fired, not just that dwellProgress hit 100%.
-  useEffect(() => {
-    if (!lastClick) return;
-    setFlashClickAt(lastClick.t);
-    const timer = setTimeout(() => setFlashClickAt(null), 300);
-    return () => clearTimeout(timer);
-  }, [lastClick]);
+  const hoveredId = frame.cursor.hoverTarget;
+
+  function renderScreen() {
+    switch (screen) {
+      case 'attract':
+        return <Attract bestTodayMeters={0} />;
+      case 'home':
+        return (
+          <Home
+            hoveredId={hoveredId}
+            onStart={() => dispatch({ type: 'START' })}
+            onTutorial={() => dispatch({ type: 'TUTORIAL' })}
+            onExit={() => dispatch({ type: 'EXIT' })}
+          />
+        );
+      case 'tutorial':
+        return <Tutorial hoveredId={hoveredId} onBack={() => dispatch({ type: 'BACK' })} />;
+      case 'positionSetup':
+        return (
+          <PositionSetup
+            hoveredId={hoveredId}
+            dataState={positionState}
+            lockProgress={lockProgress}
+            onBack={() => dispatch({ type: 'BACK' })}
+          />
+        );
+      case 'armCheck':
+        return <ArmCheck reps={armReps} idleTooLong={armIdleTooLong} />;
+      case 'countdown':
+        return <Countdown onDone={() => dispatch({ type: 'COUNTDOWN_DONE' })} />;
+      case 'playHud':
+        return (
+          <PlayHud
+            distanceMeters={sessionDistance}
+            eraName="STONE AGE"
+            cookModeActive={false}
+            onDebugGameOver={() => {
+              setSessionDistance(Math.floor(Math.random() * 400));
+              dispatch({ type: 'GAME_OVER' });
+            }}
+          />
+        );
+      case 'gameOver':
+        return (
+          <GameOver
+            hoveredId={hoveredId}
+            distanceMeters={sessionDistance}
+            onRetry={() => dispatch({ type: 'RETRY' })}
+            onGoHome={() => dispatch({ type: 'GO_HOME' })}
+          />
+        );
+      case 'nameEntry':
+        return (
+          <NameEntry
+            hoveredId={hoveredId}
+            name={enteredName}
+            onLetter={(letter) => setEnteredName((n) => (n.length < 3 ? [...n, letter] : n))}
+            onDelete={() => setEnteredName((n) => n.slice(0, -1))}
+            onConfirm={() => dispatch({ type: 'NAME_CONFIRMED' })}
+          />
+        );
+      case 'leaderboard':
+        return (
+          <Leaderboard
+            hoveredId={hoveredId}
+            entries={[]}
+            yourRank={null}
+            onHome={() => dispatch({ type: 'LEADERBOARD_DONE' })}
+          />
+        );
+      case 'exitConfirm':
+        return (
+          <ExitConfirm
+            hoveredId={hoveredId}
+            onYes={() => dispatch({ type: 'CONFIRM_EXIT' })}
+            onNo={() => dispatch({ type: 'CANCEL_EXIT' })}
+          />
+        );
+      case 'noCamera':
+        return <NoCamera />;
+      default:
+        return null;
+    }
+  }
 
   return (
     <>
-      {/* Visible camera preview with a live skeleton overlay — the <video> element
-          MediaPipe reads frames off of lives inside here now (used to be hidden,
-          which left a tester staring at a blank page with zero feedback). */}
-      <CameraPreview videoRef={videoRef} landmarks={landmarks} />
+      <Stage>
+        {renderScreen()}
+        <CursorOverlay cursor={frame.cursor} />
+      </Stage>
 
-      {/* Task 9 fixture recorder status, always visible (independent of 'D' overlay
-          toggle) so a human operator running the Task 12 recording session can tell
-          at a glance whether capture is on. */}
-      <div
-        style={{
-          position: 'fixed',
-          top: 8,
-          right: 8,
-          zIndex: 10001,
-          fontFamily: 'monospace',
-          fontSize: 12,
-          padding: '4px 8px',
-          borderRadius: 4,
-          color: isRecording ? '#000' : '#0f0',
-          backgroundColor: isRecording ? '#f00' : 'rgba(0, 0, 0, 0.8)',
-          border: '1px solid #0f0',
-        }}
-      >
-        {isRecording ? '● REC' : '○ idle'} [R rec, S save, D overlay]
-      </div>
-
-      {/* Camera/pose-source failures used to only go to console.error, invisible to
-          anyone not watching devtools — a non-technical tester just sees a dead button
-          with no explanation. This surfaces the plain-language version on screen. */}
-      {error && (
-        <div
-          style={{
-            position: 'fixed',
-            top: 0,
-            left: 0,
-            right: 0,
-            zIndex: 10002,
-            padding: '12px 16px',
-            fontFamily: 'monospace',
-            fontSize: 15,
-            fontWeight: 'bold',
-            color: '#fff',
-            backgroundColor: '#c00',
-            textAlign: 'center',
-          }}
-        >
-          {error}
-        </div>
-      )}
-
-      {/* Plain-language instructions, always visible — this app has NO mouse/keyboard
-          gameplay by design (the whole point is the camera-driven gesture cursor), so
-          without this a tester has no way to know clicking the button does nothing on
-          purpose and raising a hand is what to try instead. */}
-      <div
-        style={{
-          position: 'fixed',
-          bottom: 8,
-          left: '50%',
-          transform: 'translateX(-50%)',
-          zIndex: 10001,
-          fontFamily: 'monospace',
-          fontSize: 13,
-          color: '#0f0',
-          backgroundColor: 'rgba(0, 0, 0, 0.8)',
-          padding: '6px 12px',
-          borderRadius: 4,
-          textAlign: 'center',
-          maxWidth: '90vw',
-        }}
-      >
-        THIS BUTTON DOES NOT RESPOND TO MOUSE CLICKS — IT ONLY WORKS BY CAMERA.
-        <br />
-        RAISE ONE HAND SO THE CAMERA SEES IT. A CURSOR SHOULD APPEAR ON SCREEN.
-        <br />
-        HOLD THE CURSOR STILL OVER THE BUTTON FOR ABOUT 1 SECOND TO "CLICK" IT.
-        <br />
-        Press D for live debug numbers (angles, cursor position, camera status).
-      </div>
-
-      {/* The one real hit-test target for this harness's hand-cursor dwell-click test.
-          useVisionFrame's hoverTargetAt() maps 320x180 stage coords onto the full
-          viewport and hit-tests via document.elementFromPoint against this button. */}
-      <button
-        id="test-target"
-        onClick={() => console.log('[DebugHarness] test-target clicked via mouse')}
-        style={{
-          position: 'fixed',
-          left: '50%',
-          top: '50%',
-          transform: 'translate(-50%, -50%)',
-          width: 200,
-          height: 72,
-          fontSize: 20,
-          fontWeight: 'bold',
-          cursor: 'pointer',
-          backgroundColor: flashClickAt !== null ? '#0f0' : '#222',
-          color: flashClickAt !== null ? '#000' : '#0f0',
-          border: '2px solid #0f0',
-          borderRadius: 8,
-          transition: 'background-color 120ms, color 120ms',
-        }}
-      >
-        TEST TARGET
-      </button>
-
-      {/* Always visible, unlike Overlay below — the cursor itself isn't a debug
-          concern, it's the actual UI feedback for "the camera sees your hand." */}
-      <CursorDot cursor={frame.cursor} />
+      {/* Always mounted (owns the <video> the vision pipeline reads from) -- see
+          CameraPreview's own doc comment for why this must never be conditionally
+          rendered. `visible` controls the visual, not the mount. */}
+      <CameraPreview videoRef={videoRef} landmarks={landmarks} visible={overlayVisible} />
 
       <Overlay
         visionFrame={frame}
@@ -178,6 +284,6 @@ function DebugHarness() {
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <DebugHarness />
+    <KioskApp />
   </React.StrictMode>,
 );
