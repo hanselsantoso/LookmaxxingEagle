@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { CURL, CURSOR, PHYSICS, ERAS, COOK_MODE, GATE } from './config';
+import { CURL, CURSOR, PHYSICS, ERAS, COOK_MODE, GATE, STAGE } from './config';
 
 describe('config', () => {
   it('equilibrium flap rate matches spec (~1.2s)', () => {
@@ -22,5 +22,12 @@ describe('config', () => {
   });
   it('gate width matches the 24px spec from the inventory doc and assets.json', () => {
     expect(GATE.width).toBe(24);
+  });
+  it('gate spawnMargin leaves a positive spawn range even at the smallest possible gap', () => {
+    expect(GATE.spawnMargin).toBe(16);
+    // Mirrors gates.ts's spawnGate: minCenter must stay below maxCenter, i.e.
+    // STAGE.height - gapHeight - 2*spawnMargin > 0, for the smallest gap the
+    // game ever produces (Cook Mode's floor).
+    expect(STAGE.height - COOK_MODE.minGap - 2 * GATE.spawnMargin).toBeGreaterThan(0);
   });
 });

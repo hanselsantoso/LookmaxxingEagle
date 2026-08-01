@@ -43,7 +43,10 @@ export const PRESENCE = {
 
 export const PHYSICS = { gravity: 300, flapImpulse: 180, maxFallSpeed: 220, metersPerPixel: 1 / 8 };
 
-export const GATE = { width: 24 };
+// spawnMargin keeps a spawned gap's near edge at least this far from the
+// top/bottom of the stage -- without it, a gap could roll all the way to the
+// edge and the gate would read as "impossible," not "hard."
+export const GATE = { width: 24, spawnMargin: 16 };
 
 export const ERAS = [
   { n: 1, name: 'STONE AGE',      startMeters: 0,   scroll: 58, gap: 82, spacing: 140 },
