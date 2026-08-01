@@ -52,12 +52,53 @@ describe('KioskApp wiring (main.tsx effects, not just the pure logic they call)'
   });
 
   afterEach(() => {
-    // Only relevant to the Play HUD test below (it stubs requestAnimationFrame/
-    // cancelAnimationFrame/performance.now to drive the physics loop
-    // deterministically) -- harmless no-op for the other two tests in this file.
+    // Only relevant to tests that call stubGameLoopClock() below (it stubs
+    // requestAnimationFrame/cancelAnimationFrame/performance.now to drive the
+    // physics loop deterministically) -- harmless no-op for tests that don't.
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
+
+  // Drives a single real dwell-click through the app: presents armsVisible +
+  // presence:'ok' and a fresh `lastClick` (the `t` must be new each call --
+  // the routing effect dedupes on it, matching how a real stepCursor-produced
+  // click behaves), then rerenders. Established by the Play HUD test
+  // (originally inline there) and reused by every test below that needs to
+  // walk the router through more than one real screen transition, rather than
+  // each test inventing its own copy of the same dwell-click plumbing.
+  function goTo(rerender: ReturnType<typeof render>['rerender'], target: string) {
+    act(() => {
+      mockReturn = { ...mockReturn, frame: baseFrame({ presence: 'ok', armsVisible: true }), lastClick: { target, t: Date.now() + Math.random() } };
+    });
+    rerender(<KioskApp />);
+  }
+
+  // Stubs requestAnimationFrame/cancelAnimationFrame/performance.now with a
+  // manually-advanced clock and returns a flushFrame(dtMs) helper that
+  // advances it and flushes the queued rAF callback inside act(). See the
+  // Play HUD test below for the full rationale (jsdom's real rAF/performance.now
+  // don't agree closely enough for deterministic physics). Must be called
+  // before the component mounts, so useGameLoop's first requestAnimationFrame
+  // call is captured by the stub rather than the real jsdom implementation.
+  function stubGameLoopClock() {
+    let rafQueue: FrameRequestCallback[] = [];
+    let now = 0;
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+      rafQueue.push(cb);
+      return rafQueue.length;
+    });
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+
+    return function flushFrame(dtMs: number) {
+      now += dtMs;
+      const queued = rafQueue;
+      rafQueue = [];
+      act(() => {
+        queued.forEach((cb) => cb(now));
+      });
+    };
+  }
 
   it('boots to Attract, advances to Home once PERSON_DETECTED fires from real presence data, then advances to PositionSetup from a real dwell-click on btn-start', () => {
     const { container, rerender } = render(<KioskApp />);
@@ -145,23 +186,7 @@ describe('KioskApp wiring (main.tsx effects, not just the pure logic they call)'
       // chain are untouched by this stub (they don't use rAF/performance.now
       // at all) and still need real wall-clock waits below -- but Play HUD's
       // physics ticks are now fully deterministic, no real waiting required.
-      let rafQueue: FrameRequestCallback[] = [];
-      let now = 0;
-      vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
-        rafQueue.push(cb);
-        return rafQueue.length;
-      });
-      vi.stubGlobal('cancelAnimationFrame', () => {});
-      vi.spyOn(performance, 'now').mockImplementation(() => now);
-
-      function flushFrame(dtMs: number) {
-        now += dtMs;
-        const queued = rafQueue;
-        rafQueue = [];
-        act(() => {
-          queued.forEach((cb) => cb(now));
-        });
-      }
+      const flushFrame = stubGameLoopClock();
 
       const { container, rerender } = render(<KioskApp />);
 
@@ -169,19 +194,13 @@ describe('KioskApp wiring (main.tsx effects, not just the pure logic they call)'
       // this test is about the gameplay loop, not re-proving navigation (that's
       // dwellClickChain.integration.test.tsx and navigation.integration.test.ts's job).
       // Presence + a scripted sequence of dwell-clicks/events gets there fastest
-      // by dispatching through the same lastClick channel the app already uses.
-      const goTo = (target: string) => {
-        act(() => {
-          mockReturn = { ...mockReturn, frame: baseFrame({ presence: 'ok', armsVisible: true }), lastClick: { target, t: Date.now() + Math.random() } };
-        });
-        rerender(<KioskApp />);
-      };
-
+      // by dispatching through the same lastClick channel the app already uses
+      // (goTo, shared with the persistence test below).
       act(() => {
         mockReturn = { ...mockReturn, frame: baseFrame({ presence: 'ok' }) };
       });
       rerender(<KioskApp />); // Attract -> Home
-      goTo('btn-start'); // Home -> Position Setup
+      goTo(rerender, 'btn-start'); // Home -> Position Setup
 
       // Position Setup locks automatically once armsVisible+presence:'ok' holds
       // for PRESENCE.positionLockMs (1500ms) -- a real setInterval + Date.now()
@@ -241,4 +260,81 @@ describe('KioskApp wiring (main.tsx effects, not just the pure logic they call)'
     },
     15000,
   );
+
+  it(
+    'a completed run is written to localStorage and shows up on the leaderboard',
+    async () => {
+      window.localStorage.clear();
+
+      // Drive to Game Over exactly like the Play HUD test above (real presence
+      // + dwell-clicks through Position Setup and Arm Check, a real setTimeout
+      // wait through Countdown, then a deterministic physics crash in Play
+      // HUD via the shared rAF/performance.now stub) -- this is the same
+      // chain, reused rather than re-invented, because Name Entry is only
+      // reachable by actually playing a round through to a crash.
+      const flushFrame = stubGameLoopClock();
+      const { container, rerender } = render(<KioskApp />);
+
+      act(() => {
+        mockReturn = { ...mockReturn, frame: baseFrame({ presence: 'ok' }) };
+      });
+      rerender(<KioskApp />); // Attract -> Home
+      goTo(rerender, 'btn-start'); // Home -> Position Setup
+
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      rerender(<KioskApp />); // -> Arm Check
+
+      for (let i = 0; i < 3; i++) {
+        act(() => {
+          mockReturn = { ...mockReturn, frame: baseFrame({ presence: 'ok', armsVisible: true, flaps: [{ arm: 'left', t: Date.now(), minAngle: 60, curlDuration: 300, quality: 1 }] }) };
+        });
+        rerender(<KioskApp />);
+      }
+      expect(container.querySelector('#countdown-number')).not.toBeNull();
+
+      await new Promise((resolve) => setTimeout(resolve, 4500));
+      rerender(<KioskApp />); // -> Play HUD
+
+      for (let i = 0; i < 30; i++) flushFrame(200);
+      rerender(<KioskApp />); // -> Game Over
+      expect(container.querySelector('#over-distance')).not.toBeNull();
+
+      // Game Over auto-advances to Name Entry or Leaderboard after
+      // SYSTEM.scoreScreenMs (8000ms), via a real setTimeout -- same bare
+      // real-await reasoning as the Position Setup/Countdown waits above
+      // (this file doesn't mix fake timers with these setInterval/setTimeout-
+      // chain screens; see the Play HUD test's own comment for the full why).
+      // localStorage was cleared above, so the board main.tsx loads at mount
+      // is empty, which makes qualifiesForTop10 unconditionally true no
+      // matter what distance the crash above produced -- this is guaranteed
+      // to dispatch MADE_TOP_10 and land on Name Entry, not Leaderboard.
+      await new Promise((resolve) => setTimeout(resolve, 9000));
+      rerender(<KioskApp />);
+      expect(container.querySelector('#name-slot-0')).not.toBeNull();
+
+      // Enter "ABC" via the same dwell-click channel, then confirm.
+      goTo(rerender, 'letter-A');
+      goTo(rerender, 'letter-B');
+      goTo(rerender, 'letter-C');
+      goTo(rerender, 'btn-ok');
+
+      // Assert on the real stored bytes, not a mock -- this is the test that
+      // proves the whole chain (insertScore -> saveBoard -> localStorage).
+      const raw = window.localStorage.getItem('looksmaxxing-eagle.leaderboard.v1');
+      expect(raw).not.toBeNull();
+      const stored = JSON.parse(raw!);
+      expect(stored.entries[0].name).toBe('ABC');
+      expect(typeof stored.entries[0].meters).toBe('number');
+    },
+    30000,
+  );
+
+  it('a board stored under an earlier day does not appear', () => {
+    window.localStorage.setItem(
+      'looksmaxxing-eagle.leaderboard.v1',
+      JSON.stringify({ day: '2000-01-01', entries: [{ name: 'OLD', meters: 999, rank: 'GOATED' }] }),
+    );
+    const { container } = render(<KioskApp />);
+    expect(container.textContent).not.toContain('OLD');
+  });
 });

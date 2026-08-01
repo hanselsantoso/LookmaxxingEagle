@@ -8,7 +8,9 @@ import { useVisionFrame } from './vision/useVisionFrame';
 import { isPresent } from './vision/presence';
 import { Overlay } from './debug/Overlay';
 import { CameraPreview } from './debug/CameraPreview';
-import { CURSOR, PRESENCE, SYSTEM } from './config';
+import { CURSOR, PRESENCE, SYSTEM, LEADERBOARD } from './config';
+import { loadBoard, saveBoard, insertScore, qualifiesForTop10, placementFor, bestToday } from './data/leaderboard';
+import { roastForMeters } from './data/copy';
 
 import { Attract } from './screens/Attract';
 import { Home } from './screens/Home';
@@ -19,7 +21,7 @@ import { Countdown } from './screens/Countdown';
 import { PlayHud } from './screens/PlayHud';
 import { GameOver } from './screens/GameOver';
 import { NameEntry } from './screens/NameEntry';
-import { Leaderboard } from './screens/Leaderboard';
+import { Leaderboard, type LeaderboardEntry } from './screens/Leaderboard';
 import { ExitConfirm } from './screens/ExitConfirm';
 import { NoCamera } from './screens/NoCamera';
 import { GameCanvas } from './screens/GameCanvas';
@@ -91,6 +93,14 @@ export function KioskApp() {
   const [armIdleTooLong, setArmIdleTooLong] = useState(false);
   const [lockProgress, setLockProgress] = useState(0);
   const [enteredName, setEnteredName] = useState<string[]>([]);
+
+  // The board is read once at mount and kept in state; every write goes through
+  // saveBoard so storage and state can never disagree. `window.localStorage` is
+  // passed as the StoragePort -- the pure module never reaches for a global.
+  const [board, setBoard] = useState<LeaderboardEntry[]>(() =>
+    loadBoard(window.localStorage, new Date()),
+  );
+  const [highlightRow, setHighlightRow] = useState<number | null>(null);
 
   // Reset per-screen session state on entry.
   useEffect(() => {
@@ -178,15 +188,24 @@ export function KioskApp() {
   // GameOver: automatic top-10 check after the score has been on screen for
   // SYSTEM.scoreScreenMs, unless the visitor already pressed Retry/Home (either
   // moves off 'gameOver', which tears this effect down via its cleanup). Real
-  // leaderboard placement is Phase 4; the threshold here only needs to be
-  // reachable both ways so Phase 2's screen-reachability done-criterion holds.
+  // leaderboard placement (Phase 4): qualifiesForTop10 asks the actual "does
+  // this beat 10th place?" question against the live board, replacing Phase 2's
+  // `>= 200` stand-in.
   useEffect(() => {
     if (screen !== 'gameOver') return;
     const timer = setTimeout(() => {
-      dispatch({ type: distanceMeters >= 200 ? 'MADE_TOP_10' : 'DID_NOT_MAKE_TOP_10' });
+      dispatch({ type: qualifiesForTop10(board, distanceMeters) ? 'MADE_TOP_10' : 'DID_NOT_MAKE_TOP_10' });
     }, SYSTEM.scoreScreenMs);
     return () => clearTimeout(timer);
-  }, [screen, distanceMeters, dispatch]);
+  }, [screen, distanceMeters, board, dispatch]);
+
+  // Leaderboard: clear the newly-added row's highlight after its 3 seconds
+  // (guideline-04's lb-highlight blink duration, LEADERBOARD.highlightMs).
+  useEffect(() => {
+    if (screen !== 'leaderboard' || highlightRow === null) return;
+    const timer = setTimeout(() => setHighlightRow(null), LEADERBOARD.highlightMs);
+    return () => clearTimeout(timer);
+  }, [screen, highlightRow]);
 
   // Operator keys (08-booth-runbook.md). 'R'/'S' fixture-recording from Phase 1 are
   // retired -- that tooling's job is done. 'D' keeps its meaning (debug toggle).
@@ -227,6 +246,25 @@ export function KioskApp() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [dispatch]);
 
+  // Commits the score to the board before navigating away. Ordering matters:
+  // insert, persist, remember the highlight row, THEN dispatch -- so by the
+  // time the router lands on 'leaderboard', `board` and `highlightRow` are
+  // already the values that screen needs to render.
+  //
+  // Declared here -- ahead of the dwell-click routing effect below, which
+  // calls it directly rather than dispatching NAME_CONFIRMED itself -- for
+  // the same temporal-dead-zone reason `resetGame` is declared ahead of its
+  // own effect above: a `const` referenced inside an effect's dependency
+  // array is evaluated at the array-literal's source position on every
+  // render, so declaring `onNameConfirm` after that reference would throw.
+  const onNameConfirm = useCallback(() => {
+    const { entries, index } = insertScore(board, enteredName.join(''), distanceMeters);
+    saveBoard(window.localStorage, new Date(), entries);
+    setBoard(entries);
+    setHighlightRow(index === -1 ? null : index);
+    dispatch({ type: 'NAME_CONFIRMED' });
+  }, [board, enteredName, distanceMeters, dispatch]);
+
   // ---- Gesture dwell-click routing (final review finding #1) ----
   //
   // useVisionFrame's `lastClick` ({ target, t }) is the ONLY signal a dwell-click
@@ -242,6 +280,18 @@ export function KioskApp() {
   // found the previous inline switch here had zero automated coverage, because the
   // integration test exercising the hitTestId/stepCursor chain never actually
   // rendered KioskApp or ran this effect.
+  //
+  // NAME_CONFIRMED is special-cased to call onNameConfirm() instead of a bare
+  // dispatch (found while wiring Task 3's persistence integration test: a
+  // gesture dwell-click on btn-ok resolves to a plain `{ kind: 'event', event:
+  // { type: 'NAME_CONFIRMED' } }`, and dispatching that event directly would
+  // move the screen to Leaderboard WITHOUT ever running onNameConfirm's
+  // insertScore/saveBoard/setBoard -- since dwell-click never fires the
+  // screen's own onConfirm prop (see this effect's own comment above on why),
+  // that would silently skip persistence for every real player, who has no
+  // other way to confirm a name. Every other 'event' result is a bare
+  // dispatch with no side effect beyond it, so this is the one deliberate
+  // exception, not a precedent for routing all events through callbacks.
   const lastProcessedClickRef = useRef<number | null>(null);
   useEffect(() => {
     if (!lastClick || lastClick.t === lastProcessedClickRef.current) return;
@@ -250,7 +300,11 @@ export function KioskApp() {
     const result = resolveDwellClick(screen, lastClick.target, enteredName.length);
     switch (result.kind) {
       case 'event':
-        dispatch(result.event);
+        if (result.event.type === 'NAME_CONFIRMED') {
+          onNameConfirm();
+        } else {
+          dispatch(result.event);
+        }
         break;
       case 'addLetter':
         setEnteredName((n) => [...n, result.letter]);
@@ -261,7 +315,7 @@ export function KioskApp() {
       case 'none':
         break;
     }
-  }, [lastClick, screen, dispatch, enteredName.length]);
+  }, [lastClick, screen, dispatch, enteredName.length, onNameConfirm]);
 
   const hoveredId = frame.cursor.hoverTarget;
 
@@ -280,7 +334,6 @@ export function KioskApp() {
   const onCountdownDone = useCallback(() => dispatch({ type: 'COUNTDOWN_DONE' }), [dispatch]);
   const onRetry = useCallback(() => dispatch({ type: 'RETRY' }), [dispatch]);
   const onGoHome = useCallback(() => dispatch({ type: 'GO_HOME' }), [dispatch]);
-  const onNameConfirm = useCallback(() => dispatch({ type: 'NAME_CONFIRMED' }), [dispatch]);
   const onLetter = useCallback((letter: string) => {
     setEnteredName((n) => (n.length < 3 ? [...n, letter] : n));
   }, []);
@@ -292,7 +345,7 @@ export function KioskApp() {
   function renderScreen() {
     switch (screen) {
       case 'attract':
-        return <Attract bestTodayMeters={0} />;
+        return <Attract bestTodayMeters={bestToday(board)} />;
       case 'home':
         return <Home hoveredId={hoveredId} onStart={onStart} onTutorial={onTutorial} onExit={onExit} />;
       case 'tutorial':
@@ -323,6 +376,7 @@ export function KioskApp() {
           <GameOver
             hoveredId={hoveredId}
             distanceMeters={distanceMeters}
+            roast={roastForMeters(distanceMeters)}
             onRetry={onRetry}
             onGoHome={onGoHome}
           />
@@ -337,16 +391,20 @@ export function KioskApp() {
             onConfirm={onNameConfirm}
           />
         );
-      case 'leaderboard':
+      case 'leaderboard': {
+        // yourRank is shown only when the player is outside the top 10
+        // (guideline-04). Inside it, the highlighted row already says it.
+        const placement = placementFor(board, distanceMeters);
         return (
           <Leaderboard
             hoveredId={hoveredId}
-            entries={[]}
-            yourRank={null}
-            highlightRow={null}
+            entries={board}
+            yourRank={placement > LEADERBOARD.size ? placement : null}
+            highlightRow={highlightRow}
             onHome={onLeaderboardDone}
           />
         );
+      }
       case 'exitConfirm':
         return <ExitConfirm hoveredId={hoveredId} onYes={onExitYes} onNo={onExitNo} />;
       case 'noCamera':

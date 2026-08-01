@@ -17,6 +17,7 @@ import { describe, it, expect } from 'vitest';
 import { render } from '@testing-library/react';
 import type { ReactElement } from 'react';
 
+import { roastForMeters } from '../data/copy';
 import { Attract } from './Attract';
 import { Home } from './Home';
 import { Tutorial } from './Tutorial';
@@ -44,7 +45,7 @@ const SCREENS: Array<[string, ReactElement]> = [
   ['ArmCheck', <ArmCheck reps={1} idleTooLong={true} />],
   ['Countdown', <Countdown onDone={noop} />],
   ['PlayHud', <PlayHud distanceMeters={888} eraName="SMART INDUSTRY" cookModeActive={true} />],
-  ['GameOver', <GameOver hoveredId={null} distanceMeters={888} onRetry={noop} onGoHome={noop} />],
+  ['GameOver', <GameOver hoveredId={null} distanceMeters={888} roast={roastForMeters(888)} onRetry={noop} onGoHome={noop} />],
   ['NameEntry', <NameEntry hoveredId={null} name={['A']} onLetter={noop} onDelete={noop} onConfirm={noop} />],
   ['Leaderboard', <Leaderboard hoveredId={null} entries={[]} yourRank={null} highlightRow={null} onHome={noop} />],
   ['ExitConfirm', <ExitConfirm hoveredId={null} onYes={noop} onNo={noop} />],
@@ -147,7 +148,7 @@ describe('screen visual conformance', () => {
       };
 
       const pairs: Array<[string, ReactElement, string, string]> = [
-        ['GameOver', <GameOver hoveredId={null} distanceMeters={888} onRetry={noop} onGoHome={noop} />, 'btn-retry', 'btn-home'],
+        ['GameOver', <GameOver hoveredId={null} distanceMeters={888} roast={roastForMeters(888)} onRetry={noop} onGoHome={noop} />, 'btn-retry', 'btn-home'],
         ['ExitConfirm', <ExitConfirm hoveredId={null} onYes={noop} onNo={noop} />, 'btn-yes', 'btn-no'],
         ['NameEntry', <NameEntry hoveredId={null} name={['A']} onLetter={noop} onDelete={noop} onConfirm={noop} />, 'btn-del', 'btn-ok'],
       ];
@@ -193,7 +194,18 @@ describe('screen visual conformance', () => {
     // to at the VT323 (--font-body) character advance of 0.400em, then checks
     // the box's own top + (lines * lineHeight) does not reach the buttons' top.
     it("over-roast's declared box keeps a realistic 2-line roast clear of the buttons", () => {
-      const { container } = render(<GameOver hoveredId={null} distanceMeters={888} onRetry={noop} onGoHome={noop} />);
+      // A realistic worst-case roast: long enough to force a wrap, short enough
+      // to respect the inventory's stated "2 lines maximum" for this element --
+      // if it needed 3+ lines, the copy itself would be the bug, not the layout.
+      // Declared up front (not just used below) and passed as the actual `roast`
+      // prop, so the fixture renders the exact text its own wrap math is
+      // verifying -- an empty or short roast here would leave this geometry
+      // check technically passing but proving nothing about the case it exists
+      // for.
+      const longRoast = 'GRANDMA CURLS HEAVIER THAN THAT, NUGGET';
+      const { container } = render(
+        <GameOver hoveredId={null} distanceMeters={888} roast={longRoast} onRetry={noop} onGoHome={noop} />,
+      );
       const roastEl = container.querySelector<HTMLElement>('#over-roast');
       const retryEl = container.querySelector<HTMLElement>('#btn-retry');
       expect(roastEl, 'over-roast not found').toBeTruthy();
@@ -214,10 +226,6 @@ describe('screen visual conformance', () => {
       const charWidthPx = fontSize * CHAR_ADVANCE_EM;
       const charsPerLine = Math.floor(width / charWidthPx);
 
-      // A realistic worst-case roast: long enough to force a wrap, short enough
-      // to respect the inventory's stated "2 lines maximum" for this element --
-      // if it needed 3+ lines, the copy itself would be the bug, not the layout.
-      const longRoast = 'GRANDMA CURLS HEAVIER THAN THAT, NUGGET';
       const lineCount = Math.ceil(longRoast.length / charsPerLine);
       expect(lineCount, 'fixture roast should wrap to exactly 2 lines').toBe(2);
 
