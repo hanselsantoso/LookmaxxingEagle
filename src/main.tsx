@@ -22,6 +22,8 @@ import { NameEntry } from './screens/NameEntry';
 import { Leaderboard } from './screens/Leaderboard';
 import { ExitConfirm } from './screens/ExitConfirm';
 import { NoCamera } from './screens/NoCamera';
+import { GameCanvas } from './screens/GameCanvas';
+import { useGameLoop } from './game/useGameLoop';
 
 import './index.css';
 
@@ -68,13 +70,26 @@ export function KioskApp() {
 
   const { screen, dispatch } = useRouter({ visionFrame: frame, cameraError: error });
 
+  // Real gameplay physics (Phase 3), replacing Phase 2's placeholder debug score.
+  // Declared here -- ahead of the "Reset per-screen session state on entry" effect
+  // below, which calls `resetGame` on Countdown entry -- rather than down alongside
+  // the other dispatch-forwarding callbacks (where the plan's own draft placed it),
+  // because a `const` referenced inside an effect's dependency array is evaluated at
+  // the array-literal's source position on every render, not deferred to when the
+  // effect body runs; declaring `resetGame` after that reference would throw
+  // "Cannot access 'resetGame' before initialization" (temporal dead zone), not just
+  // read as stale.
+  const onRealGameOver = useCallback(() => dispatch({ type: 'GAME_OVER' }), [dispatch]);
+  const { stateRef: gameStateRef, distanceMeters, eraName, cookModeActive, reset: resetGame } = useGameLoop({
+    active: screen === 'playHud',
+    frame,
+    onGameOver: onRealGameOver,
+  });
+
   // ---- Screen-local session state ----
   const [armReps, setArmReps] = useState(0);
   const [armIdleTooLong, setArmIdleTooLong] = useState(false);
   const [lockProgress, setLockProgress] = useState(0);
-  // Placeholder session score -- Phase 3's canvas/collision system produces a real
-  // one. Set by PlayHud's temporary debug game-over trigger for now.
-  const [sessionDistance, setSessionDistance] = useState(0);
   const [enteredName, setEnteredName] = useState<string[]>([]);
 
   // Reset per-screen session state on entry.
@@ -85,7 +100,8 @@ export function KioskApp() {
     }
     if (screen === 'positionSetup') setLockProgress(0);
     if (screen === 'nameEntry') setEnteredName([]);
-  }, [screen]);
+    if (screen === 'countdown') resetGame();
+  }, [screen, resetGame]);
 
   // Name Entry's letter grid needs the shorter dwell (CURSOR.dwellMsLetterGrid);
   // every other screen uses stepCursor's default (CURSOR.dwellMs).
@@ -167,10 +183,10 @@ export function KioskApp() {
   useEffect(() => {
     if (screen !== 'gameOver') return;
     const timer = setTimeout(() => {
-      dispatch({ type: sessionDistance >= 200 ? 'MADE_TOP_10' : 'DID_NOT_MAKE_TOP_10' });
+      dispatch({ type: distanceMeters >= 200 ? 'MADE_TOP_10' : 'DID_NOT_MAKE_TOP_10' });
     }, SYSTEM.scoreScreenMs);
     return () => clearTimeout(timer);
-  }, [screen, sessionDistance, dispatch]);
+  }, [screen, distanceMeters, dispatch]);
 
   // Operator keys (08-booth-runbook.md). 'R'/'S' fixture-recording from Phase 1 are
   // retired -- that tooling's job is done. 'D' keeps its meaning (debug toggle).
@@ -272,10 +288,6 @@ export function KioskApp() {
   const onLeaderboardDone = useCallback(() => dispatch({ type: 'LEADERBOARD_DONE' }), [dispatch]);
   const onExitYes = useCallback(() => dispatch({ type: 'CONFIRM_EXIT' }), [dispatch]);
   const onExitNo = useCallback(() => dispatch({ type: 'CANCEL_EXIT' }), [dispatch]);
-  const onDebugGameOver = useCallback(() => {
-    setSessionDistance(Math.floor(Math.random() * 400));
-    dispatch({ type: 'GAME_OVER' });
-  }, [dispatch]);
 
   function renderScreen() {
     switch (screen) {
@@ -301,17 +313,16 @@ export function KioskApp() {
       case 'playHud':
         return (
           <PlayHud
-            distanceMeters={sessionDistance}
-            eraName="STONE AGE"
-            cookModeActive={false}
-            onDebugGameOver={onDebugGameOver}
+            distanceMeters={distanceMeters}
+            eraName={eraName}
+            cookModeActive={cookModeActive}
           />
         );
       case 'gameOver':
         return (
           <GameOver
             hoveredId={hoveredId}
-            distanceMeters={sessionDistance}
+            distanceMeters={distanceMeters}
             onRetry={onRetry}
             onGoHome={onGoHome}
           />
@@ -348,6 +359,7 @@ export function KioskApp() {
   return (
     <>
       <Stage>
+        {(screen === 'countdown' || screen === 'playHud') && <GameCanvas stateRef={gameStateRef} />}
         {renderScreen()}
         <CursorOverlay cursor={frame.cursor} />
       </Stage>
