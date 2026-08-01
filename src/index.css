@@ -72,11 +72,9 @@ img {
     color 100ms steps(2), box-shadow 100ms steps(2);
   cursor: pointer;
 }
-.pixel-btn:hover,
-.pixel-btn:focus-visible {
+.pixel-btn[data-hover="true"] {
   transform: translate(3px, 3px);
   box-shadow: 0 0 0 0 var(--ink);
-  outline: none;
 }
 
 .pixel-box {
