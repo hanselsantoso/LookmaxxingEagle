@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client';
 import { Stage } from './app/Stage';
 import { useRouter } from './app/Router';
 import { CursorOverlay, hitTestId } from './app/CursorOverlay';
+import { resolveDwellClick } from './app/dwellClickRouting';
 import { useVisionFrame } from './vision/useVisionFrame';
 import { Overlay } from './debug/Overlay';
 import { CameraPreview } from './debug/CameraPreview';
@@ -85,11 +86,15 @@ function KioskApp() {
 
   // Attract -> Home once a person is actually detected. Without this the app never
   // leaves Attract regardless of anything else working (final review finding #2).
+  // Gate is `presence !== 'none'` (any detection at all), not `=== 'ok'` -- a
+  // stricter gate would strand a too-far/too-close visitor on Attract forever,
+  // since PositionSetup (the screen that actually coaches distance) only comes
+  // after this transition (re-review finding: original gate was too strict).
   useEffect(() => {
-    if (screen === 'attract' && frame.presence === 'ok') {
+    if (screen === 'attract' && (frame.presence !== 'none' || frame.armsVisible)) {
       dispatch({ type: 'PERSON_DETECTED' });
     }
-  }, [screen, frame.presence, dispatch]);
+  }, [screen, frame.presence, frame.armsVisible, dispatch]);
 
   // Arm Check: count valid curls landing while this screen is active, advance once
   // PRESENCE.armCheckRepsRequired (3) are reached.
@@ -204,47 +209,32 @@ function KioskApp() {
   // fine from a mouse), but native onClick NEVER fires from the gesture cursor --
   // there is no synthetic DOM event, dwell-click is pure application state. Without
   // this effect, nothing in the app ever routes a real dwell-click to an action.
+  //
+  // The (screen, id) -> action mapping itself lives in dwellClickRouting.ts as a
+  // pure, directly-unit-tested function -- kept OUT of this effect after a re-review
+  // found the previous inline switch here had zero automated coverage, because the
+  // integration test exercising the hitTestId/stepCursor chain never actually
+  // rendered KioskApp or ran this effect.
   const lastProcessedClickRef = useRef<number | null>(null);
   useEffect(() => {
     if (!lastClick || lastClick.t === lastProcessedClickRef.current) return;
     lastProcessedClickRef.current = lastClick.t;
 
-    const id = lastClick.target;
-    switch (screen) {
-      case 'home':
-        if (id === 'btn-start') dispatch({ type: 'START' });
-        else if (id === 'btn-tutorial') dispatch({ type: 'TUTORIAL' });
-        else if (id === 'btn-exit') dispatch({ type: 'EXIT' });
+    const result = resolveDwellClick(screen, lastClick.target, enteredName.length);
+    switch (result.kind) {
+      case 'event':
+        dispatch(result.event);
         break;
-      case 'tutorial':
-        if (id === 'btn-back') dispatch({ type: 'BACK' });
+      case 'addLetter':
+        setEnteredName((n) => [...n, result.letter]);
         break;
-      case 'positionSetup':
-        if (id === 'btn-back') dispatch({ type: 'BACK' });
+      case 'deleteLetter':
+        setEnteredName((n) => n.slice(0, -1));
         break;
-      case 'gameOver':
-        if (id === 'btn-retry') dispatch({ type: 'RETRY' });
-        else if (id === 'btn-home') dispatch({ type: 'GO_HOME' });
-        break;
-      case 'nameEntry':
-        if (id.startsWith('letter-')) {
-          const letter = id.slice('letter-'.length);
-          if (enteredName.length < 3) setEnteredName((n) => [...n, letter]);
-        } else if (id === 'btn-del') {
-          setEnteredName((n) => n.slice(0, -1));
-        } else if (id === 'btn-ok') {
-          if (enteredName.length === 3) dispatch({ type: 'NAME_CONFIRMED' });
-        }
-        break;
-      case 'leaderboard':
-        if (id === 'btn-home') dispatch({ type: 'LEADERBOARD_DONE' });
-        break;
-      case 'exitConfirm':
-        if (id === 'btn-yes') dispatch({ type: 'CONFIRM_EXIT' });
-        else if (id === 'btn-no') dispatch({ type: 'CANCEL_EXIT' });
+      case 'none':
         break;
     }
-  }, [lastClick, screen, dispatch, enteredName]);
+  }, [lastClick, screen, dispatch, enteredName.length]);
 
   const hoveredId = frame.cursor.hoverTarget;
 

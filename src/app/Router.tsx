@@ -63,9 +63,20 @@ export function useRouter({ visionFrame, cameraError }: UseRouterOptions): UseRo
   // presence happened to flicker between two "not present" classifications. Fixed
   // with a real setInterval that keeps ticking on its own regardless of whether
   // this effect re-runs, checking elapsed time each tick.
+  //
+  // BUG FIXED (re-review, round 2): the first fix depended on the raw
+  // `visionFrame.presence` STRING plus `armsVisible`, not the derived "present"
+  // boolean -- so if presence flapped between two different "not present"
+  // classifications (e.g. 'none' <-> 'too_far', plausible at the edge of
+  // detection), the effect tore down and re-armed its interval every time,
+  // starving the 250ms tick before it could ever land. It also dropped the
+  // immediate elapsed-time check the original code had at effect entry. Fixed by
+  // depending on the derived boolean (computed in the component body, stable
+  // across any flapping between "not present" states) and restoring the
+  // immediate check.
+  const present = visionFrame.presence === 'ok' || visionFrame.armsVisible;
   const absentSinceRef = useRef<number | null>(null);
   useEffect(() => {
-    const present = visionFrame.presence === 'ok' || visionFrame.armsVisible;
     if (present) {
       absentSinceRef.current = null;
       return;
@@ -74,6 +85,15 @@ export function useRouter({ visionFrame, cameraError }: UseRouterOptions): UseRo
       absentSinceRef.current = Date.now();
     }
     const timeoutMs = screen === 'positionSetup' ? PRESENCE.presenceLostMsSetup : PRESENCE.presenceLostMs;
+    // Immediate check: covers the case where enough time already elapsed since
+    // absentSinceRef was stamped on a PRIOR run of this effect (e.g. `screen`
+    // changed mid-absence, tearing down and re-arming this effect without
+    // resetting the clock).
+    if (Date.now() - absentSinceRef.current >= timeoutMs) {
+      dispatch({ type: 'PRESENCE_TIMEOUT' });
+      absentSinceRef.current = null;
+      return;
+    }
     const id = setInterval(() => {
       if (absentSinceRef.current !== null && Date.now() - absentSinceRef.current >= timeoutMs) {
         dispatch({ type: 'PRESENCE_TIMEOUT' });
@@ -81,7 +101,7 @@ export function useRouter({ visionFrame, cameraError }: UseRouterOptions): UseRo
       }
     }, 250);
     return () => clearInterval(id);
-  }, [visionFrame.presence, visionFrame.armsVisible, screen, dispatch]);
+  }, [present, screen, dispatch]);
 
   return { screen, dispatch };
 }
