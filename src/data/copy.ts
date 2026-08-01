@@ -44,6 +44,7 @@ export const COPY = {
     title: 'COOKED',
     retry: 'RETRY',
     home: 'HOME',
+    roastFallback: '',
   },
   nameEntry: {
     title: 'PICK 3 LETTERS',
@@ -83,4 +84,25 @@ export function rankTitleForMeters(meters: number): string {
     if (meters >= rank.minMeters) title = rank.title;
   }
   return title;
+}
+
+// The Goat's roast, keyed to the same distance bands as the rank ladder.
+// Budget: #over-roast is VT323 14px in a 160px box, clipped by Phase 4A to
+// exactly 2 lines -- 28 chars per line, 56 total. Anything longer is silently
+// truncated on screen, so copy.test.ts enforces the budget.
+const ROASTS = [
+  { minMeters: 0, line: 'MY GRANDMA CURLS HARDER' },
+  { minMeters: 50, line: 'BARELY LEFT THE GROUND' },
+  { minMeters: 150, line: 'OK, SOMETHING IS COOKING' },
+  { minMeters: 300, line: 'THE BARBELL FEARS YOU NOW' },
+  { minMeters: 500, line: 'CERTIFIED WING WORK' },
+  { minMeters: 800, line: 'THE GOAT BOWS TO YOU' },
+] as const;
+
+export function roastForMeters(meters: number): string {
+  let line: string = ROASTS[0].line;
+  for (const roast of ROASTS) {
+    if (meters >= roast.minMeters) line = roast.line;
+  }
+  return line;
 }

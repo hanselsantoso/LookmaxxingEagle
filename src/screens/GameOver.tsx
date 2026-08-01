@@ -4,11 +4,13 @@ import { COPY, rankTitleForMeters } from '../data/copy';
 export function GameOver({
   hoveredId,
   distanceMeters,
+  roast,
   onRetry,
   onGoHome,
 }: {
   hoveredId: string | null;
   distanceMeters: number;
+  roast: string;
   onRetry: () => void;
   onGoHome: () => void;
 }) {
@@ -23,7 +25,8 @@ export function GameOver({
       <div id="over-rank" style={{ position: 'absolute', left: '50%', top: 78, transform: 'translateX(-50%)', fontFamily: 'var(--font-display)', fontSize: 7, color: 'var(--accent-2)' }}>
         {rankTitleForMeters(distanceMeters)}
       </div>
-      {/* Placeholder text panel — Phase 4 owns the Goat roast content.
+      {/* The Goat's roast (src/data/copy.ts#roastForMeters), budgeted to fit
+          this exact box: 28 chars/line x 2 lines, 56 chars total.
           lineHeight is set explicitly to '14px' (whole px, per guideline-01)
           instead of inheriting Tailwind preflight's 1.5 (21px/line): at the
           inherited value, the inventory's allowed "2 lines maximum" occupies
@@ -35,7 +38,7 @@ export function GameOver({
           multiplier per the CSS spec), not a pixel value; that would silently
           blow the line box out to 196px instead of 14px. */}
       <div id="over-roast" style={{ position: 'absolute', left: '50%', top: 100, transform: 'translateX(-50%)', width: 160, height: 28, overflow: 'hidden', textAlign: 'center', fontFamily: 'var(--font-body)', fontSize: 14, lineHeight: '14px', color: 'var(--muted)' }}>
-        &nbsp;
+        {roast}
       </div>
       <PixelButton id="btn-retry" hovered={hoveredId === 'btn-retry'} onClick={onRetry}
         style={{ position: 'absolute', left: '50%', top: 130, transform: 'translate(calc(-100% - 6px), 0)', width: 72, height: 24 }}>
