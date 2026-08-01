@@ -5,6 +5,7 @@ import { useRouter } from './app/Router';
 import { CursorOverlay, hitTestId } from './app/CursorOverlay';
 import { resolveDwellClick } from './app/dwellClickRouting';
 import { useVisionFrame } from './vision/useVisionFrame';
+import { isPresent } from './vision/presence';
 import { Overlay } from './debug/Overlay';
 import { CameraPreview } from './debug/CameraPreview';
 import { CURSOR, PRESENCE, SYSTEM } from './config';
@@ -32,7 +33,12 @@ import './index.css';
 // visually rather than by conditional render) and the numeric debug Overlay, both
 // behind 'D' — genuinely useful for a real booth's NO CAMERA troubleshooting
 // (08-booth-runbook.md), not just a Phase 1 dev convenience.
-function KioskApp() {
+// Exported (not just used below) so it's renderable from a test with
+// useVisionFrame mocked -- closes a re-review-confirmed gap where the actual
+// wiring effects in this component (dwell-click routing, PERSON_DETECTED,
+// Countdown's callback stability) had zero coverage beyond the pure logic they
+// call. See main.wiring.test.tsx.
+export function KioskApp() {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [overlayVisible, setOverlayVisible] = useState(false);
 
@@ -86,12 +92,14 @@ function KioskApp() {
 
   // Attract -> Home once a person is actually detected. Without this the app never
   // leaves Attract regardless of anything else working (final review finding #2).
-  // Gate is `presence !== 'none'` (any detection at all), not `=== 'ok'` -- a
-  // stricter gate would strand a too-far/too-close visitor on Attract forever,
-  // since PositionSetup (the screen that actually coaches distance) only comes
-  // after this transition (re-review finding: original gate was too strict).
+  // Uses the shared isPresent (any detection at all, not just 'ok') so a too-far/
+  // too-close visitor isn't stranded on Attract -- PositionSetup, the screen that
+  // actually coaches distance, only comes after this transition. Shares the exact
+  // predicate Router.tsx's presence-timeout uses (round-3 re-review fix: the two
+  // used to disagree, causing a 4s Attract<->Home oscillation for far/close
+  // visitors with no visible arms).
   useEffect(() => {
-    if (screen === 'attract' && (frame.presence !== 'none' || frame.armsVisible)) {
+    if (screen === 'attract' && isPresent(frame)) {
       dispatch({ type: 'PERSON_DETECTED' });
     }
   }, [screen, frame.presence, frame.armsVisible, dispatch]);
@@ -357,8 +365,16 @@ function KioskApp() {
   );
 }
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <KioskApp />
-  </React.StrictMode>,
-);
+// Guarded (not a bare non-null assertion) so this module is safely importable
+// from a test in an environment with no real #root element (jsdom, unless a test
+// deliberately adds one) -- KioskApp is exported specifically to be rendered
+// directly in tests via @testing-library/react, which doesn't need this
+// auto-mount at all.
+const rootEl = document.getElementById('root');
+if (rootEl) {
+  ReactDOM.createRoot(rootEl).render(
+    <React.StrictMode>
+      <KioskApp />
+    </React.StrictMode>,
+  );
+}

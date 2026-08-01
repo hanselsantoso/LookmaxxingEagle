@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { transition, type ScreenName, type RouterEvent } from './routerTransition';
 import type { VisionFrame } from '../vision/types';
+import { isPresent } from '../vision/presence';
 import { PRESENCE } from '../config';
 
 export interface UseRouterOptions {
@@ -74,7 +75,14 @@ export function useRouter({ visionFrame, cameraError }: UseRouterOptions): UseRo
   // depending on the derived boolean (computed in the component body, stable
   // across any flapping between "not present" states) and restoring the
   // immediate check.
-  const present = visionFrame.presence === 'ok' || visionFrame.armsVisible;
+  //
+  // BUG FIXED (re-review, round 3): this used its own narrower `=== 'ok'`
+  // definition of "present" than main.tsx's PERSON_DETECTED gate (which
+  // deliberately widened to "any detection" so far/close visitors aren't stuck on
+  // Attract -- see presence.ts). The mismatch meant a too-far/too-close visitor
+  // with no visible arms would get bounced Home -> (4s later) Attract -> Home in
+  // a loop. Now shares the same `isPresent` predicate as the gate.
+  const present = isPresent(visionFrame);
   const absentSinceRef = useRef<number | null>(null);
   useEffect(() => {
     if (present) {
