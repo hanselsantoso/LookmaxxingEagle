@@ -59,7 +59,13 @@ export function useGameLoop({ active, frame, onGameOver }: UseGameLoopOptions): 
     let lastT = performance.now();
 
     function tick(nowMs: number) {
-      const dtMs = Math.min(nowMs - lastT, 100); // clamp so a tab-switch stall doesn't teleport the bird
+      // Clamp both ends: the upper bound stops a tab-switch stall from
+      // teleporting the bird, the lower bound guards against a rAF timestamp
+      // that isn't monotonic with the `performance.now()` call that seeded
+      // `lastT` (see main.wiring.test.tsx's comment on this exact failure
+      // mode under jsdom) -- a negative dtMs would reverse gravity and let
+      // #over-distance render an impossible negative score.
+      const dtMs = Math.max(0, Math.min(nowMs - lastT, 100));
       lastT = nowMs;
 
       const flapped = flapPendingRef.current;
