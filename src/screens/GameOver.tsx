@@ -23,8 +23,18 @@ export function GameOver({
       <div id="over-rank" style={{ position: 'absolute', left: '50%', top: 78, transform: 'translateX(-50%)', fontFamily: 'var(--font-display)', fontSize: 7, color: 'var(--accent-2)' }}>
         {rankTitleForMeters(distanceMeters)}
       </div>
-      {/* Placeholder text panel — Phase 4 owns the Goat roast content */}
-      <div id="over-roast" style={{ position: 'absolute', left: '50%', top: 100, transform: 'translateX(-50%)', width: 160, textAlign: 'center', fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--muted)' }}>
+      {/* Placeholder text panel — Phase 4 owns the Goat roast content.
+          lineHeight is set explicitly to '14px' (whole px, per guideline-01)
+          instead of inheriting Tailwind preflight's 1.5 (21px/line): at the
+          inherited value, the inventory's allowed "2 lines maximum" occupies
+          y100-142 and collides with btn-retry/btn-home at top:130. height:28
+          (2 * 14px lines) plus overflow:hidden hard-clamps the box to exactly
+          2 lines so a realistic roast can never grow into the buttons below
+          it. lineHeight must be the STRING '14px', not the number 14 -- React
+          treats a bare number for lineHeight as unitless (a 14x font-size
+          multiplier per the CSS spec), not a pixel value; that would silently
+          blow the line box out to 196px instead of 14px. */}
+      <div id="over-roast" style={{ position: 'absolute', left: '50%', top: 100, transform: 'translateX(-50%)', width: 160, height: 28, overflow: 'hidden', textAlign: 'center', fontFamily: 'var(--font-body)', fontSize: 14, lineHeight: '14px', color: 'var(--muted)' }}>
         &nbsp;
       </div>
       <PixelButton id="btn-retry" hovered={hoveredId === 'btn-retry'} onClick={onRetry}

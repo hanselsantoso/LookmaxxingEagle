@@ -23,4 +23,18 @@ describe('PixelButton', () => {
     const className = screen.getByText('START').closest('button')!.className;
     expect(className).not.toMatch(/(?<!data-)hover:/);
   });
+
+  it('renders at the legal 7px font size via className, not a reintroduced 11px overflow', () => {
+    // guideline-01 permits only 7/14/21px. PixelButton sets its size with a
+    // Tailwind class (`text-[7px]`), not an inline style, so the
+    // conformance.test.tsx guard -- which only reads `style.fontSize` -- can
+    // never see this element. Commit bbf9a1f shipped `text-[11px]` here and
+    // overflowed "TUTORIAL" out of its button; that regression passed all 191
+    // tests because nothing asserted the className. This test binds it.
+    render(<PixelButton id="btn-start">TUTORIAL</PixelButton>);
+    const className = screen.getByText('TUTORIAL').closest('button')!.className;
+    expect(className).toContain('text-[7px]');
+    const sizeMatches = className.match(/text-\[\d+px\]/g) ?? [];
+    expect(sizeMatches).toEqual(['text-[7px]']);
+  });
 });

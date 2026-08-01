@@ -181,6 +181,51 @@ describe('screen visual conformance', () => {
     });
   });
 
+  describe('GameOver: a realistic 2-line roast cannot reach the retry/home buttons', () => {
+    // guideline-01: "letter-spacing and line-height in whole px only." #over-roast
+    // sits between over-rank (top:78) and btn-retry/btn-home (top:130), and the
+    // inventory allows a "2 lines maximum" roast. Nothing renders through the
+    // placeholder today (it's a hard-coded `&nbsp;`), so a regression here is
+    // invisible until Phase 4B fills in real Goat-roast copy -- exactly the kind
+    // of gap this file exists to close. jsdom does no layout, so this asserts on
+    // the *declared* geometry (top/width/fontSize/lineHeight) rather than a
+    // measured box: it computes how many lines a realistic long roast would wrap
+    // to at the VT323 (--font-body) character advance of 0.400em, then checks
+    // the box's own top + (lines * lineHeight) does not reach the buttons' top.
+    it("over-roast's declared box keeps a realistic 2-line roast clear of the buttons", () => {
+      const { container } = render(<GameOver hoveredId={null} distanceMeters={888} onRetry={noop} onGoHome={noop} />);
+      const roastEl = container.querySelector<HTMLElement>('#over-roast');
+      const retryEl = container.querySelector<HTMLElement>('#btn-retry');
+      expect(roastEl, 'over-roast not found').toBeTruthy();
+      expect(retryEl, 'btn-retry not found').toBeTruthy();
+
+      const top = Number.parseFloat(roastEl!.style.top);
+      const width = Number.parseFloat(roastEl!.style.width);
+      const fontSize = Number.parseFloat(roastEl!.style.fontSize);
+      const lineHeight = Number.parseFloat(roastEl!.style.lineHeight);
+      const buttonsTop = Number.parseFloat(retryEl!.style.top);
+      const declared = { top, width, fontSize, lineHeight, buttonsTop };
+      for (const [label, value] of Object.entries(declared)) {
+        expect(Number.isNaN(value), `over-roast/${label} is not a parseable inline value`).toBe(false);
+      }
+
+      // VT323 (--font-body) advances 0.400em per character.
+      const CHAR_ADVANCE_EM = 0.4;
+      const charWidthPx = fontSize * CHAR_ADVANCE_EM;
+      const charsPerLine = Math.floor(width / charWidthPx);
+
+      // A realistic worst-case roast: long enough to force a wrap, short enough
+      // to respect the inventory's stated "2 lines maximum" for this element --
+      // if it needed 3+ lines, the copy itself would be the bug, not the layout.
+      const longRoast = 'GRANDMA CURLS HEAVIER THAN THAT, NUGGET';
+      const lineCount = Math.ceil(longRoast.length / charsPerLine);
+      expect(lineCount, 'fixture roast should wrap to exactly 2 lines').toBe(2);
+
+      const roastBottom = top + lineCount * lineHeight;
+      expect(roastBottom).toBeLessThanOrEqual(buttonsTop);
+    });
+  });
+
   describe('no partial opacity: elements are fully opaque or fully hidden', () => {
     // guideline-01 / Global Constraint 7: "No partial opacity | Elements are
     // fully opaque or fully hidden. Nothing between 0 and 1." A blinking

@@ -37,7 +37,7 @@ automatically when a person is detected.
 
 | Element | id | Position | Notes |
 | --- | --- | --- | --- |
-| Title logo | `attract-logo` | centered, y≈32 | `CURL OR COOKED`, 21px |
+| Title logo | `attract-logo` | centered, y≈32 | `LOOKSMAXXING EAGLE`, 14px (18 chars at 21px = 378px, wider than the 320px stage — 21px was sized for the old name `CURL OR COOKED`) |
 | Demo animation | `attract-demo` | centered, y≈80 | Loop: figure curling, eagle flapping |
 | Call to action | `attract-cta` | centered, y≈146 | `RAISE YOUR HAND` / `TO START`, blinks 800ms |
 | Best today | `attract-best` | top right | `BEST TODAY 412 M` |

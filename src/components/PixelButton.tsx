@@ -4,7 +4,6 @@ type Variant = "accent" | "magenta" | "ghost" | "muted"
 
 interface PixelButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "id"> {
   variant?: Variant
-  size?: "sm" | "md"
   id: string
   hovered?: boolean
 }
@@ -26,7 +25,6 @@ const variants: Record<Variant, string> = {
 
 export default function PixelButton({
   variant = "accent",
-  size = "md",
   id,
   hovered = false,
   className = "",
@@ -40,7 +38,7 @@ export default function PixelButton({
   // dropped for the same reason -- px-5 ate 40px of a 96px button -- and the
   // label is centred with flex instead, which also fixes the vertical overflow
   // (py-3 + 2px borders came to 28px inside a declared 24px height).
-  const sizing = size === "sm" ? "text-[7px]" : "text-[7px]"
+  const sizing = "text-[7px]"
   return (
     <button
       id={id}

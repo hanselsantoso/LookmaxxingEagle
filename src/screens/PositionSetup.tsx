@@ -38,6 +38,14 @@ export function PositionSetup({
         {STATUS_TEXT[dataState]}
       </div>
       {dataState === 'ok' && (
+        // KNOWN EXCEPTION (pre-existing, not introduced by phase4a-visual-conformance):
+        // this element violates three guideline-01 rules at once --
+        // `borderRadius: '50%'` (no rounded corners, ever), `conic-gradient(...)`
+        // (solid fills only, no gradients), and `rgba(61,224,213,0.2)` (no partial
+        // opacity). A palette-legal replacement means designing a stepped,
+        // non-radial progress indicator (e.g. a segmented bar or discrete tick
+        // marks) -- real design work, out of scope for this fix wave. Deliberately
+        // carried forward; the redesign belongs to a future visual-polish pass.
         <div id="pos-lock-ring" style={{ position: 'absolute', left: '50%', top: 85, transform: 'translate(-50%, -50%)', width: 20, height: 20, borderRadius: '50%', background: `conic-gradient(var(--accent) ${fillDeg}deg, rgba(61,224,213,0.2) ${fillDeg}deg)` }} />
       )}
       <PixelButton id="btn-back" variant="ghost" hovered={hoveredId === 'btn-back'} onClick={onBack}
