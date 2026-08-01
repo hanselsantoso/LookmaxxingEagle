@@ -63,3 +63,12 @@ export const SYSTEM = {
   heartbeatMs: 2000, memoryCheckMs: 60000, maxConsecutiveVisionErrors: 30,
   scoreScreenMs: 8000, leaderboardScreenMs: 10000,
 };
+
+export const LEADERBOARD = {
+  /** localStorage key. Namespaced so a shared booth browser can't collide. */
+  storageKey: 'looksmaxxing-eagle.leaderboard.v1',
+  /** The board shows and keeps this many entries -- guideline-04: TODAY'S TOP 10. */
+  size: 10,
+  /** lb-highlight blinks this long for a newly-added row (guideline-04). */
+  highlightMs: 3000,
+};
