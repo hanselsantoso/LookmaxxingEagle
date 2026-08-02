@@ -26,6 +26,9 @@ import { ExitConfirm } from './screens/ExitConfirm';
 import { NoCamera } from './screens/NoCamera';
 import { GameCanvas } from './screens/GameCanvas';
 import { createRegistry, loadRegistry, type SpriteRegistry } from './game/spriteRegistry';
+import {
+  createAudioPlayer, createSilentPlayer, loadMuted, saveMuted, type AudioPlayer,
+} from './game/audio';
 import { loadAssetManifest } from './data/assets';
 import { useGameLoop } from './game/useGameLoop';
 
@@ -114,6 +117,66 @@ export function KioskApp() {
   // as the artwork is still PLACEHOLDER -- this stays an empty registry and
   // GameCanvas draws its placeholder rectangles. This setState fires once, not
   // per frame, so the 60Hz draw loop is unaffected.
+  // Audio. Built once, lazily, because constructing Audio elements before the
+  // page has settled competes with the camera for startup bandwidth. Held in a
+  // ref so the keydown effect and the game-event effects can reach it without
+  // re-subscribing -- same reasoning as boardRef.
+  const audioRef = useRef<AudioPlayer>(createSilentPlayer());
+  const [muted, setMuted] = useState(false);
+  useEffect(() => {
+    const wasMuted = loadMuted(window.localStorage);
+    audioRef.current = createAudioPlayer(undefined, wasMuted);
+    setMuted(wasMuted);
+  }, []);
+
+  // ---- Sound cues, driven off the same state the screens render from ----
+  //
+  // Each effect fires on a real transition, never on every frame: the flap
+  // effect keys off frame.flaps (already deduped upstream by the vision
+  // layer), and the rest compare against the previous value.
+
+  useEffect(() => {
+    if (screen === 'playHud' && frame.flaps.length > 0) audioRef.current.play('flap');
+  }, [frame.flaps, screen]);
+
+  const prevEraRef = useRef(eraName);
+  useEffect(() => {
+    if (screen !== 'playHud') {
+      prevEraRef.current = eraName;
+      return;
+    }
+    if (eraName !== prevEraRef.current) {
+      prevEraRef.current = eraName;
+      audioRef.current.play('era_change');
+    }
+  }, [eraName, screen]);
+
+  const prevCookRef = useRef(false);
+  useEffect(() => {
+    if (cookModeActive && !prevCookRef.current) audioRef.current.play('cook_mode');
+    prevCookRef.current = cookModeActive;
+  }, [cookModeActive]);
+
+  // Gates cleared. gatesPassedInCookMode only counts inside Cook Mode, so the
+  // count of `passed` gates is what actually tracks every clearance.
+  const prevPassedRef = useRef(0);
+  useEffect(() => {
+    if (screen !== 'playHud') {
+      prevPassedRef.current = 0;
+      return;
+    }
+    const id = setInterval(() => {
+      const passed = gameStateRef.current.gates.filter((g) => g.passed).length;
+      if (passed > prevPassedRef.current) audioRef.current.play('gate_pass');
+      prevPassedRef.current = passed;
+    }, 100);
+    return () => clearInterval(id);
+  }, [screen, gameStateRef]);
+
+  useEffect(() => {
+    if (screen === 'gameOver') audioRef.current.play('cooked');
+  }, [screen]);
+
   const [spriteRegistry, setSpriteRegistry] = useState<SpriteRegistry>(() => createRegistry());
   useEffect(() => {
     let cancelled = false;
@@ -265,9 +328,13 @@ export function KioskApp() {
           dispatch({ type: 'OPERATOR_RESET' });
           break;
         case 'm':
-        case 'M':
-          // Mute -- Phase 4 audio. No-op for now.
+        case 'M': {
+          const next = !audioRef.current.isMuted();
+          audioRef.current.setMuted(next);
+          saveMuted(window.localStorage, next);
+          setMuted(next);
           break;
+        }
         case 'l':
         case 'L':
           // Light Mode -- Phase 3 physics. No-op for now.
@@ -359,6 +426,10 @@ export function KioskApp() {
     lastProcessedClickRef.current = lastClick.t;
 
     const result = resolveDwellClick(screen, lastClick.target, enteredName.length);
+    // The player has no mouse and no click feel, so this tone is the only
+    // confirmation that a dwell actually registered. Fires for every landed
+    // dwell, including the letter grid.
+    if (result.kind !== 'none') audioRef.current.play('dwell_select');
     switch (result.kind) {
       case 'event':
         if (result.event.type === 'NAME_CONFIRMED') {
@@ -393,6 +464,9 @@ export function KioskApp() {
   const onExit = useCallback(() => dispatch({ type: 'EXIT' }), [dispatch]);
   const onBack = useCallback(() => dispatch({ type: 'BACK' }), [dispatch]);
   const onCountdownDone = useCallback(() => dispatch({ type: 'COUNTDOWN_DONE' }), [dispatch]);
+  const onCountdownTick = useCallback((isLast: boolean) => {
+    audioRef.current.play(isLast ? 'countdown_go' : 'countdown_tick');
+  }, []);
   const onRetry = useCallback(() => dispatch({ type: 'RETRY' }), [dispatch]);
   const onGoHome = useCallback(() => dispatch({ type: 'GO_HOME' }), [dispatch]);
   const onLetter = useCallback((letter: string) => {
@@ -423,7 +497,7 @@ export function KioskApp() {
       case 'armCheck':
         return <ArmCheck reps={armReps} idleTooLong={armIdleTooLong} />;
       case 'countdown':
-        return <Countdown onDone={onCountdownDone} />;
+        return <Countdown onDone={onCountdownDone} onTick={onCountdownTick} />;
       case 'playHud':
         return (
           <PlayHud
@@ -506,6 +580,7 @@ export function KioskApp() {
         rightArmState={rightArmState}
         flapLog={flapLog}
         visible={overlayVisible}
+        muted={muted}
       />
     </>
   );

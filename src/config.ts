@@ -64,6 +64,16 @@ export const SYSTEM = {
   scoreScreenMs: 8000, leaderboardScreenMs: 10000,
 };
 
+export const AUDIO = {
+  /** Where generate-sounds.mjs writes its WAVs. */
+  dir: '/sounds/',
+  /** Booth volume. Low: these cues fire constantly and the room is noisy
+   *  enough already -- loud enough to hear, quiet enough to ignore. */
+  volume: 0.35,
+  /** Operator mute survives the reload that ends every long shift. */
+  muteStorageKey: 'looksmaxxing-eagle.muted.v1',
+};
+
 export const LEADERBOARD = {
   /** localStorage key. Namespaced so a shared booth browser can't collide. */
   storageKey: 'looksmaxxing-eagle.leaderboard.v1',

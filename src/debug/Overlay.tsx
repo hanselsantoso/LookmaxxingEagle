@@ -8,6 +8,9 @@ interface OverlayProps {
   rightArmState: ArmState;
   flapLog: FlapEvent[];
   visible: boolean;
+  /** Booth audio state. Pressing 'M' is otherwise silent by definition, so
+   *  this is the operator's only confirmation the key did anything. */
+  muted?: boolean;
 }
 
 /**
@@ -23,6 +26,7 @@ export const Overlay: React.FC<OverlayProps> = ({
   rightArmState,
   flapLog,
   visible,
+  muted = false,
 }) => {
   if (!visible) {
     return null;
@@ -222,6 +226,7 @@ export const Overlay: React.FC<OverlayProps> = ({
         <div>Cursor visible: {cursor.visible ? 'yes' : 'no'}</div>
         <div>Dwell progress: {(cursor.dwellProgress * 100).toFixed(0)}%</div>
         <div>Hover target: {cursor.hoverTarget || '(none)'}</div>
+        <div>Audio: {muted ? 'MUTED (M)' : 'on (M to mute)'}</div>
       </div>
     </div>
   );
