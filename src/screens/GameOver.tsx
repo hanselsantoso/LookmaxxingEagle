@@ -1,5 +1,6 @@
 import PixelButton from '../components/PixelButton';
 import { COPY, rankTitleForMeters } from '../data/copy';
+import { memeForMeters } from '../data/memes';
 
 export function GameOver({
   hoveredId,
@@ -16,6 +17,16 @@ export function GameOver({
 }) {
   return (
     <>
+      {/* The verdict, in meme form. Sits in the left margin: the distance and
+          rank are centred, so this column is otherwise empty. Which meme
+          appears is keyed to the score (see memeForMeters), so a bad run gets
+          screamed at and a good one gets the swole dog. */}
+      <img
+        id="over-meme"
+        src={memeForMeters(distanceMeters).src}
+        alt={memeForMeters(distanceMeters).alt}
+        style={{ position: 'absolute', left: 10, top: 44, width: 48, height: 48, objectFit: 'contain' }}
+      />
       <div id="over-title" style={{ position: 'absolute', left: '50%', top: 16, transform: 'translateX(-50%)', fontFamily: 'var(--font-display)', fontSize: 21, color: 'var(--danger)' }}>
         {COPY.gameOver.title}
       </div>
