@@ -102,12 +102,24 @@ describe('loadRegistry', () => {
     expect(reg.get('eras.0.gate.capTop')).toBeNull();
   });
 
-  it('loads the real shipped manifest without decoding anything (all still PLACEHOLDER)', async () => {
+  it('decodes exactly the real entries of the shipped manifest and skips the placeholders', async () => {
     const manifest = (await import('../../public/assets.json')).default as unknown as AssetManifest;
-    const decode = vi.fn(async () => fakeImage());
+    const img = fakeImage();
+    const decode = vi.fn(async () => img);
     const reg = await loadRegistry(manifest, decode);
-    expect(decode).not.toHaveBeenCalled();
+
+    // Art has landed for the Nugget, the Goat and the eras...
+    expect(reg.get('sprites.nugget.flap')).toBe(img);
+    expect(reg.get('eras.0.gate.shaft')).toBe(img);
+    // ...but accessories and effects are still owed, so they stay absent and
+    // GameCanvas keeps falling back for them.
+    expect(reg.get('accessories.sweatband')).toBeNull();
+    expect(reg.get('effects.dwell_ring')).toBeNull();
+
+    // Every decode was for a real file; no PLACEHOLDER was ever fetched.
+    for (const [src] of decode.mock.calls as unknown as Array<[string]>) {
+      expect(src).not.toContain('PLACEHOLDER');
+    }
     expect(reg.ready).toBe(true);
-    expect(reg.get('sprites.nugget.flap')).toBeNull();
   });
 });

@@ -1,115 +1,469 @@
 {
-  "virtualSize": [320, 180],
+  "virtualSize": [
+    320,
+    180
+  ],
   "gateWidth": 24,
   "sprites": {
     "nugget": {
-      "frameSize": [32, 32],
-      "anchor": [16, 16],
-      "hitbox": [10, 8],
+      "frameSize": [
+        32,
+        32
+      ],
+      "anchor": [
+        16,
+        16
+      ],
+      "hitbox": [
+        10,
+        8
+      ],
       "animations": {
-        "idle": { "file": "PLACEHOLDER", "frames": 2, "ms": 400, "loop": true },
-        "glide": { "file": "PLACEHOLDER", "frames": 2, "ms": 500, "loop": true },
-        "flap": { "file": "PLACEHOLDER", "frames": 4, "ms": 60, "loop": false },
-        "fall": { "file": "PLACEHOLDER", "frames": 2, "ms": 200, "loop": true },
-        "cooked": { "file": "PLACEHOLDER", "frames": 4, "ms": 120, "loop": false }
+        "idle": {
+          "file": "nugget-idle.png",
+          "frames": 2,
+          "ms": 400,
+          "loop": true
+        },
+        "glide": {
+          "file": "nugget-glide.png",
+          "frames": 2,
+          "ms": 500,
+          "loop": true
+        },
+        "flap": {
+          "file": "nugget-flap.png",
+          "frames": 4,
+          "ms": 60,
+          "loop": false
+        },
+        "fall": {
+          "file": "nugget-fall.png",
+          "frames": 2,
+          "ms": 200,
+          "loop": true
+        },
+        "cooked": {
+          "file": "nugget-cooked.png",
+          "frames": 4,
+          "ms": 120,
+          "loop": false
+        }
       }
     },
     "goat": {
-      "frameSize": [32, 32],
-      "anchor": [16, 16],
+      "frameSize": [
+        32,
+        32
+      ],
+      "anchor": [
+        16,
+        16
+      ],
       "animations": {
-        "idle": { "file": "PLACEHOLDER", "frames": 2, "ms": 600, "loop": true },
-        "talk": { "file": "PLACEHOLDER", "frames": 4, "ms": 150, "loop": true },
-        "smug": { "file": "PLACEHOLDER", "frames": 2, "ms": 400, "loop": true }
+        "idle": {
+          "file": "goat-idle.png",
+          "frames": 2,
+          "ms": 600,
+          "loop": true
+        },
+        "talk": {
+          "file": "goat-talk.png",
+          "frames": 4,
+          "ms": 150,
+          "loop": true
+        },
+        "smug": {
+          "file": "goat-smug.png",
+          "frames": 2,
+          "ms": 400,
+          "loop": true
+        }
       }
     }
   },
   "accessories": {
-    "sweatband": { "file": "PLACEHOLDER", "frameSize": [32, 32], "frames": 2, "ms": 400, "era": 1 },
-    "shades": { "file": "PLACEHOLDER", "frameSize": [32, 32], "frames": 1, "ms": 0, "era": 2 },
-    "goggles": { "file": "PLACEHOLDER", "frameSize": [32, 32], "frames": 2, "ms": 400, "era": 3 },
-    "visor": { "file": "PLACEHOLDER", "frameSize": [32, 32], "frames": 2, "ms": 400, "era": 4 },
-    "aura": { "file": "PLACEHOLDER", "frameSize": [32, 32], "frames": 4, "ms": 120, "era": 5 }
+    "sweatband": {
+      "file": "PLACEHOLDER",
+      "frameSize": [
+        32,
+        32
+      ],
+      "frames": 2,
+      "ms": 400,
+      "era": 1
+    },
+    "shades": {
+      "file": "PLACEHOLDER",
+      "frameSize": [
+        32,
+        32
+      ],
+      "frames": 1,
+      "ms": 0,
+      "era": 2
+    },
+    "goggles": {
+      "file": "PLACEHOLDER",
+      "frameSize": [
+        32,
+        32
+      ],
+      "frames": 2,
+      "ms": 400,
+      "era": 3
+    },
+    "visor": {
+      "file": "PLACEHOLDER",
+      "frameSize": [
+        32,
+        32
+      ],
+      "frames": 2,
+      "ms": 400,
+      "era": 4
+    },
+    "aura": {
+      "file": "PLACEHOLDER",
+      "frameSize": [
+        32,
+        32
+      ],
+      "frames": 4,
+      "ms": 120,
+      "era": 5
+    }
   },
   "eras": [
     {
       "name": "STONE AGE",
       "startMeters": 0,
       "layers": [
-        { "file": "PLACEHOLDER", "size": [320, 180], "parallax": 0.25 },
-        { "file": "PLACEHOLDER", "size": [320, 180], "parallax": 0.5 },
-        { "file": "PLACEHOLDER", "size": [320, 180], "parallax": 1 }
+        {
+          "file": "era0-layer0.png",
+          "size": [
+            320,
+            180
+          ],
+          "parallax": 0.25
+        },
+        {
+          "file": "era0-layer1.png",
+          "size": [
+            320,
+            180
+          ],
+          "parallax": 0.5
+        },
+        {
+          "file": "era0-layer2.png",
+          "size": [
+            320,
+            180
+          ],
+          "parallax": 1
+        }
       ],
       "gate": {
-        "shaft": { "file": "PLACEHOLDER", "size": [24, 16] },
-        "capTop": { "file": "PLACEHOLDER", "size": [24, 12] },
-        "capBottom": { "file": "PLACEHOLDER", "size": [24, 12] }
+        "shaft": {
+          "file": "era0-shaft.png",
+          "size": [
+            24,
+            16
+          ]
+        },
+        "capTop": {
+          "file": "era0-cap-top.png",
+          "size": [
+            24,
+            12
+          ]
+        },
+        "capBottom": {
+          "file": "era0-cap-bottom.png",
+          "size": [
+            24,
+            12
+          ]
+        }
       }
     },
     {
       "name": "BRONZE & GOLD",
       "startMeters": 120,
       "layers": [
-        { "file": "PLACEHOLDER", "size": [320, 180], "parallax": 0.25 },
-        { "file": "PLACEHOLDER", "size": [320, 180], "parallax": 0.5 },
-        { "file": "PLACEHOLDER", "size": [320, 180], "parallax": 1 }
+        {
+          "file": "era1-layer0.png",
+          "size": [
+            320,
+            180
+          ],
+          "parallax": 0.25
+        },
+        {
+          "file": "era1-layer1.png",
+          "size": [
+            320,
+            180
+          ],
+          "parallax": 0.5
+        },
+        {
+          "file": "era1-layer2.png",
+          "size": [
+            320,
+            180
+          ],
+          "parallax": 1
+        }
       ],
       "gate": {
-        "shaft": { "file": "PLACEHOLDER", "size": [24, 16] },
-        "capTop": { "file": "PLACEHOLDER", "size": [24, 12] },
-        "capBottom": { "file": "PLACEHOLDER", "size": [24, 12] }
+        "shaft": {
+          "file": "era1-shaft.png",
+          "size": [
+            24,
+            16
+          ]
+        },
+        "capTop": {
+          "file": "era1-cap-top.png",
+          "size": [
+            24,
+            12
+          ]
+        },
+        "capBottom": {
+          "file": "era1-cap-bottom.png",
+          "size": [
+            24,
+            12
+          ]
+        }
       }
     },
     {
       "name": "STEAMPUNK",
       "startMeters": 260,
       "layers": [
-        { "file": "PLACEHOLDER", "size": [320, 180], "parallax": 0.25 },
-        { "file": "PLACEHOLDER", "size": [320, 180], "parallax": 0.5 },
-        { "file": "PLACEHOLDER", "size": [320, 180], "parallax": 1 }
+        {
+          "file": "era2-layer0.png",
+          "size": [
+            320,
+            180
+          ],
+          "parallax": 0.25
+        },
+        {
+          "file": "era2-layer1.png",
+          "size": [
+            320,
+            180
+          ],
+          "parallax": 0.5
+        },
+        {
+          "file": "era2-layer2.png",
+          "size": [
+            320,
+            180
+          ],
+          "parallax": 1
+        }
       ],
       "gate": {
-        "shaft": { "file": "PLACEHOLDER", "size": [24, 16] },
-        "capTop": { "file": "PLACEHOLDER", "size": [24, 12] },
-        "capBottom": { "file": "PLACEHOLDER", "size": [24, 12] }
+        "shaft": {
+          "file": "era2-shaft.png",
+          "size": [
+            24,
+            16
+          ]
+        },
+        "capTop": {
+          "file": "era2-cap-top.png",
+          "size": [
+            24,
+            12
+          ]
+        },
+        "capBottom": {
+          "file": "era2-cap-bottom.png",
+          "size": [
+            24,
+            12
+          ]
+        }
       }
     },
     {
       "name": "SMART INDUSTRY",
       "startMeters": 420,
       "layers": [
-        { "file": "PLACEHOLDER", "size": [320, 180], "parallax": 0.25 },
-        { "file": "PLACEHOLDER", "size": [320, 180], "parallax": 0.5 },
-        { "file": "PLACEHOLDER", "size": [320, 180], "parallax": 1 }
+        {
+          "file": "era3-layer0.png",
+          "size": [
+            320,
+            180
+          ],
+          "parallax": 0.25
+        },
+        {
+          "file": "era3-layer1.png",
+          "size": [
+            320,
+            180
+          ],
+          "parallax": 0.5
+        },
+        {
+          "file": "era3-layer2.png",
+          "size": [
+            320,
+            180
+          ],
+          "parallax": 1
+        }
       ],
       "gate": {
-        "shaft": { "file": "PLACEHOLDER", "size": [24, 16] },
-        "capTop": { "file": "PLACEHOLDER", "size": [24, 12] },
-        "capBottom": { "file": "PLACEHOLDER", "size": [24, 12] }
+        "shaft": {
+          "file": "era3-shaft.png",
+          "size": [
+            24,
+            16
+          ]
+        },
+        "capTop": {
+          "file": "era3-cap-top.png",
+          "size": [
+            24,
+            12
+          ]
+        },
+        "capBottom": {
+          "file": "era3-cap-bottom.png",
+          "size": [
+            24,
+            12
+          ]
+        }
       }
     },
     {
       "name": "THE FUTURE",
       "startMeters": 600,
       "layers": [
-        { "file": "PLACEHOLDER", "size": [320, 180], "parallax": 0.25 },
-        { "file": "PLACEHOLDER", "size": [320, 180], "parallax": 0.5 },
-        { "file": "PLACEHOLDER", "size": [320, 180], "parallax": 1 }
+        {
+          "file": "era4-layer0.png",
+          "size": [
+            320,
+            180
+          ],
+          "parallax": 0.25
+        },
+        {
+          "file": "era4-layer1.png",
+          "size": [
+            320,
+            180
+          ],
+          "parallax": 0.5
+        },
+        {
+          "file": "era4-layer2.png",
+          "size": [
+            320,
+            180
+          ],
+          "parallax": 1
+        }
       ],
       "gate": {
-        "shaft": { "file": "PLACEHOLDER", "size": [24, 16] },
-        "capTop": { "file": "PLACEHOLDER", "size": [24, 12] },
-        "capBottom": { "file": "PLACEHOLDER", "size": [24, 12] }
+        "shaft": {
+          "file": "era4-shaft.png",
+          "size": [
+            24,
+            16
+          ]
+        },
+        "capTop": {
+          "file": "era4-cap-top.png",
+          "size": [
+            24,
+            12
+          ]
+        },
+        "capBottom": {
+          "file": "era4-cap-bottom.png",
+          "size": [
+            24,
+            12
+          ]
+        }
       }
     }
   ],
   "effects": {
-    "flap_dust": { "file": "PLACEHOLDER", "frameSize": [16, 16], "frames": 5, "ms": 40 },
-    "gate_pass": { "file": "PLACEHOLDER", "frameSize": [24, 24], "frames": 4, "ms": 50 },
-    "era_burst": { "file": "PLACEHOLDER", "frameSize": [64, 64], "frames": 8, "ms": 60 },
-    "cooked_poof": { "file": "PLACEHOLDER", "frameSize": [32, 32], "frames": 6, "ms": 60 },
-    "cook_mode_flame": { "file": "PLACEHOLDER", "frameSize": [320, 24], "frames": 4, "ms": 100 },
-    "dwell_ring": { "file": "PLACEHOLDER", "frameSize": [20, 20], "frames": 12, "ms": 100 },
-    "cursor": { "file": "PLACEHOLDER", "frameSize": [11, 11], "frames": 2, "ms": 200 }
+    "flap_dust": {
+      "file": "PLACEHOLDER",
+      "frameSize": [
+        16,
+        16
+      ],
+      "frames": 5,
+      "ms": 40
+    },
+    "gate_pass": {
+      "file": "PLACEHOLDER",
+      "frameSize": [
+        24,
+        24
+      ],
+      "frames": 4,
+      "ms": 50
+    },
+    "era_burst": {
+      "file": "PLACEHOLDER",
+      "frameSize": [
+        64,
+        64
+      ],
+      "frames": 8,
+      "ms": 60
+    },
+    "cooked_poof": {
+      "file": "PLACEHOLDER",
+      "frameSize": [
+        32,
+        32
+      ],
+      "frames": 6,
+      "ms": 60
+    },
+    "cook_mode_flame": {
+      "file": "PLACEHOLDER",
+      "frameSize": [
+        320,
+        24
+      ],
+      "frames": 4,
+      "ms": 100
+    },
+    "dwell_ring": {
+      "file": "PLACEHOLDER",
+      "frameSize": [
+        20,
+        20
+      ],
+      "frames": 12,
+      "ms": 100
+    },
+    "cursor": {
+      "file": "PLACEHOLDER",
+      "frameSize": [
+        11,
+        11
+      ],
+      "frames": 2,
+      "ms": 200
+    }
   }
 }
