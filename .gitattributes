@@ -144,3 +144,9 @@
 *.stl                filter=lfs diff=lfs merge=lfs -text
 *.nc                 filter=lfs diff=lfs merge=lfs -text
 *.mat                filter=lfs diff=lfs merge=lfs -text
+
+# Batch files must keep CRLF: Windows cmd mis-parses LF-only .bat blocks.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+# The macOS launcher must stay LF for the same reason in reverse.
+*.command text eol=lf
